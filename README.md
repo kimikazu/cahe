@@ -17,6 +17,7 @@
 | シラバス構成ビルダー | Syllabus Structure Builder | 8〜16回の授業計画を一覧で構成 |
 | 評価・ルーブリック生成 | Assessment & Rubric Generator | 評価方法に応じた4段階ルーブリックを自動生成 |
 | 整合性マトリクス | Alignment Matrix | 目標×活動×評価の Constructive Alignment を可視化 |
+| オンデマンド授業設計 | On-demand Class Design | 90分セッションの設計・点検とシラバス文案の生成（日本語のみ） |
 
 ## Theoretical Foundation / 理論的基盤
 

@@ -56,6 +56,7 @@ body {
   border-radius: 6px;
 }
 .lang-btn {
+  white-space: nowrap;
   padding: 4px 12px;
   border: none;
   border-radius: 4px;
@@ -349,6 +350,51 @@ textarea { resize: vertical; min-height: 80px; }
   font-size: 0.7rem;
   font-weight: 600;
 }
+
+/* On-demand design */
+.od-models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.od-models label { border: 2px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; }
+.od-models label:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
+.od-models input, .od-check input, .od-tools input { width: auto; margin-right: 6px; }
+.od-models small, .od-hint { display: block; font-weight: 400; font-size: 0.78rem; color: var(--text-muted); }
+.od-hint { margin: 4px 0 8px; }
+.od-out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.od-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+.od-block { border: 1px solid var(--border); border-top: 3px solid #c2570c; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.od-block.act { border-top-color: #0369a1; }
+.od-block h4 { font-size: 0.85rem; color: #c2570c; margin-bottom: 6px; }
+.od-block.act h4 { color: #0369a1; }
+.od-mins { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; }
+.od-mins label, .od-tools label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; margin: 0; }
+.od-mins input { width: 64px; padding: 4px 6px; }
+.od-tools { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.od-bar { display: flex; height: 34px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.od-bar span { color: white; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; border-right: 1px solid white; min-width: 0; }
+.od-bar .t { background: #c2570c; }
+.od-bar .a { background: #0369a1; }
+.od-total { font-weight: 600; font-size: 0.88rem; margin-top: 6px; }
+.od-msg { list-style: none; font-size: 0.85rem; }
+.od-msg li { padding: 3px 0; }
+.od-msg .ok { color: #047857; }
+.od-msg .ng { color: #b45309; }
+.od-check label { font-weight: 400; margin: 6px 0; }
+.od-gen textarea { min-height: 130px; background: var(--bg); font-size: 0.82rem; }
+.od-gen-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 4px; }
+.od-gen-head label { margin: 0; }
+#od-print { display: none; }
+@media (max-width: 760px) { .od-models, .od-out, .od-cols { grid-template-columns: 1fr; } }
+@media print {
+  @page { size: A4; margin: 11mm; }
+  body.printing-od { background: white; font-size: 9.5pt; line-height: 1.45; }
+  body.printing-od > *:not(#od-print) { display: none !important; }
+  body.printing-od #od-print { display: block; }
+  #od-print h1 { font-size: 14pt; margin-bottom: 4mm; }
+  #od-print h2 { font-size: 11pt; margin: 4mm 0 1.5mm; border-left: 3px solid #1a56db; padding-left: 2mm; break-after: avoid; }
+  #od-print table { width: 100%; border-collapse: collapse; }
+  #od-print th, #od-print td { border: 1px solid #888; padding: 1.5mm 2mm; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #od-print th { background: #eef2f7; white-space: nowrap; }
+  #od-print tr { break-inside: avoid; }
+}
 </style>
 </head>
 <body>
@@ -367,6 +413,7 @@ textarea { resize: vertical; min-height: 80px; }
   <button class="tab-btn" data-tab="syllabus" data-ja="シラバス構成" data-en="Syllabus">シラバス構成</button>
   <button class="tab-btn" data-tab="assessment" data-ja="評価・ルーブリック" data-en="Assessment">評価・ルーブリック</button>
   <button class="tab-btn" data-tab="alignment" data-ja="整合性マトリクス" data-en="Alignment">整合性マトリクス</button>
+  <button class="tab-btn" data-tab="ondemand" data-ja="オンデマンド授業設計" data-en="On-demand Design">オンデマンド授業設計</button>
 </div>
 
 <div class="container">
@@ -534,6 +581,104 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- ===== TAB 5: On-demand Class Design ===== -->
+<div class="tab-panel" id="panel-ondemand">
+  <div class="card">
+    <h2>オンデマンド授業 90分セッション設計</h2>
+    <p class="info-box" id="od-en-note" lang="en" style="display:none;">This tab is currently available in Japanese only.</p>
+    <div class="info-box">上から順に記入すると、最後にシラバスへ貼り付ける文案ができます。科目名・授業回数・各回のトピックは「シラバス構成」タブの内容を使います。入力はこの端末のブラウザにだけ保存されます。</div>
+    <h3>実施モデル</h3>
+    <div class="od-models" role="radiogroup" aria-label="実施モデル">
+      <label><input type="radio" name="od-model" data-od="model" value="single">単独回<small>対面14週 ＋ オンデマンド90分</small></label>
+      <label><input type="radio" name="od-model" data-od="model" value="split">分割回<small>対面14週 ＋ オンデマンド30分×3回</small></label>
+      <label><input type="radio" name="od-model" data-od="model" value="inperson">全回対面<small>対面14週 ＋ 対面1回</small></label>
+    </div>
+  </div>
+
+  <div class="card" data-od-show="single split">
+    <h2>Work 1　どの回をオンデマンドにするか</h2>
+    <p class="od-hint">選ぶ視点：基礎知識の整理・解説／実習・演習前の知識インプット／中盤の復習・まとめ／中間試験・小テストのフィードバック</p>
+    <div class="form-row" data-od-show="single">
+      <div class="form-group"><label for="od-session">実施予定回</label><select id="od-session" data-od="session"></select></div>
+      <div class="form-group"><label for="od-theme">テーマ（空欄なら授業計画のトピックを使用）</label><input type="text" id="od-theme" data-od="theme" placeholder="" ></div>
+    </div>
+    <p class="od-hint" data-od-show="split">分割回は、組み合わせる授業回とテーマを Work 2 の①〜③でそれぞれ指定します。</p>
+    <div class="form-row">
+      <div class="form-group"><label for="od-from">受講可能期間：開始</label><input type="datetime-local" id="od-from" data-od="from" placeholder="" ></div>
+      <div class="form-group"><label for="od-to">受講可能期間：終了（目安は配信後1週間以内）</label><input type="datetime-local" id="od-to" data-od="to" placeholder="" ></div>
+    </div>
+    <div class="form-group"><label for="od-otherRemote">このほかの遠隔授業の回数</label><input type="number" id="od-otherRemote" data-od="otherRemote" placeholder="0" min="0" max="15"></div>
+    <div class="form-group"><label for="od-reason">この回を選んだ理由・前後の対面授業とのつながり</label><textarea id="od-reason" data-od="reason" placeholder="" ></textarea></div>
+    <ul class="od-msg" id="od-msg1" aria-live="polite"></ul>
+  </div>
+
+  <div class="card" data-od-show="single split">
+    <h2>Work 2　90分セッションの設計</h2>
+    <p class="od-hint">90分の動画を作るのではなく、教材の提示（↓）と学生の学修活動（↑）を往復させて90分相当にします。動画は1区切り5〜10分が目安です。</p>
+    <div data-od-show="single">
+      <label>記入例を読み込む</label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-sm btn-outline" onclick="odLoadExample(0)">基礎知識の定着・確認型</button>
+        <button class="btn btn-sm btn-outline" onclick="odLoadExample(1)">実習・演習前の準備型</button>
+        <button class="btn btn-sm btn-outline" onclick="odLoadExample(2)">中盤のまとめ・試験FB型</button>
+      </div>
+    </div>
+    <div class="od-cols" id="od-cols"></div>
+    <div class="od-bar" id="od-bar" aria-hidden="true"></div>
+    <div class="od-total" id="od-total"></div>
+    <ul class="od-msg" id="od-msg2" aria-live="polite"></ul>
+    <div class="form-row" style="margin-top:12px;">
+      <div><div class="form-group"><label for="od-pre-text">事前学修・予習（授業時間外）</label><textarea id="od-pre-text" data-od="pre.text" placeholder="例：教科書該当章を通読する" ></textarea></div><div class="form-group"><label for="od-pre-min">事前学修の目安（分）</label><input type="number" id="od-pre-min" data-od="pre.min" placeholder="" min="0"></div></div>
+      <div><div class="form-group"><label for="od-post-text">事後学修・復習（授業時間外）</label><textarea id="od-post-text" data-od="post.text" placeholder="例：小テストの誤答箇所を復習する" ></textarea></div><div class="form-group"><label for="od-post-min">事後学修の目安（分）</label><input type="number" id="od-post-min" data-od="post.min" placeholder="" min="0"></div></div>
+    </div>
+  </div>
+
+  <div class="card" data-od-show="single split">
+    <h2>Work 3　出席確認・フィードバックと双方向性</h2>
+    <p class="od-hint">学習改善に役立つフィードバックは「強み ＋ 弱み ＋ 改善方略（次に何をすればよいか）」を伝えます。正誤や点数だけでは、どう直せばよいかが伝わりません。</p>
+    <div class="form-group"><label for="od-feedback">① 出席確認・学修状況確認と迅速なフィードバック</label><textarea id="od-feedback" data-od="feedback" placeholder="例：確認小テストの提出で出席を確認し、次回の対面授業の冒頭で総評と解説を行う" ></textarea></div>
+    <div class="form-group"><label for="od-interaction">② 双方向性（質疑応答・意見交換）の確保</label><textarea id="od-interaction" data-od="interaction" placeholder="例：質問はmanaba掲示板で受け付け、学生同士もコメントし合う" ></textarea></div>
+  </div>
+
+  <div class="card">
+    <h2>シラバスに記載する情報</h2>
+    <div data-od-show="single split">
+      <div class="form-group"><label for="od-place">教材・講義動画の提供場所</label><input type="text" id="od-place" data-od="place" placeholder="例：manaba（コースコンテンツ内）" ></div>
+      <div class="form-row">
+        <div class="form-group"><label for="od-task">課題</label><input type="text" id="od-task" data-od="task" placeholder="例：確認小テスト、レポート" ></div>
+        <div class="form-group"><label for="od-due">課題の提出期限</label><input type="datetime-local" id="od-due" data-od="due" placeholder="" ></div>
+      </div>
+    </div>
+    <div class="form-group"><label for="od-ai">生成AIの利用方針</label>
+      <select id="od-ai" data-od="ai">
+        <option value="">選択してください</option>
+        <option value="A">A. 活用推奨・条件付許可</option>
+        <option value="B">B. 特定用途のみ許可</option>
+        <option value="C">C. 原則禁止</option>
+      </select></div>
+  </div>
+
+  <div class="card" data-od-show="single split">
+    <h2>点検</h2>
+    <h3>自動チェック</h3>
+    <ul class="od-msg" id="od-auto" aria-live="polite"></ul>
+    <h3 style="margin-top:14px;">セルフチェックリスト</h3>
+    <div class="od-check" id="od-self"></div>
+    <div class="form-group"><label for="od-memo">気づき・Q&amp;Aメモ</label><textarea id="od-memo" data-od="memo" placeholder="運用上の疑問、確認したい事項、参考になった工夫など" ></textarea></div>
+  </div>
+
+  <div class="card od-gen">
+    <h2>シラバス文案</h2>
+    <p class="od-hint">入力に合わせて自動で更新されます。「●」や「※追って指示」が残っている箇所は、貼り付ける前に確認してください。</p>
+    <div id="od-gen"></div>
+    <div class="export-bar">
+      <button class="btn btn-primary" onclick="odCopy(odGenerate().map(g => '■ ' + g[0] + '\n' + g[1]).join('\n\n'))">すべてコピー</button>
+      <button class="btn btn-outline" onclick="odPrint()">ワークシートを印刷／PDF保存</button>
+    </div>
+    <p class="od-hint" id="od-copy-status" role="status"></p>
+  </div>
+</div>
+
 <!-- GLOSSARY (outside tab panels, always visible) -->
 <details class="card glossary" id="glossary">
   <summary id="glossary-title">用語集</summary>
@@ -543,6 +688,8 @@ textarea { resize: vertical; min-height: 80px; }
 
 </div>
 
+<div id="od-print"></div>
+
 <script>
 // ===== DATA =====
 let currentLang = 'ja';
@@ -550,6 +697,7 @@ let selectedBlooms = [];
 let selectedFinks = [];
 let generatedObjectives = [];
 let alignmentRows = [];
+let onDemand = null; // on-demand class design, see odDefaults()
 let weekData = []; // [{topic, activity, assess}] indexed by week (0-based)
 
 // ===== PERSISTENCE (localStorage) =====
@@ -576,7 +724,7 @@ function saveState() {
   const fields = {};
   PERSIST_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.value; });
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang: currentLang, fields, weekData, alignmentRows }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang: currentLang, fields, weekData, alignmentRows, onDemand }));
   } catch (e) { /* storage unavailable (private mode, iframe restrictions) */ }
 }
 
@@ -591,6 +739,7 @@ function loadState() {
   });
   if (Array.isArray(data.weekData)) weekData = data.weekData;
   if (Array.isArray(data.alignmentRows)) alignmentRows = data.alignmentRows;
+  onDemand = odMerge(odDefaults(), data.onDemand);
   if (data.lang === 'en' || data.lang === 'ja') currentLang = data.lang;
   restoring = false;
 }
@@ -884,12 +1033,14 @@ function renderGlossary() {
 
 // ===== INITIALIZATION =====
 function init() {
+  onDemand = odDefaults();
   loadState();
   setupTabs();
   if (currentLang !== 'ja') setLang(currentLang);
   else { renderBloomGrid(); renderFinkGrid(); buildWeekPlan(); }
   renderAlignmentTable();
   renderGlossary();
+  setupOnDemand();
   document.addEventListener('input', saveState);
   document.addEventListener('change', saveState);
 }
@@ -966,6 +1117,7 @@ function setLang(lang) {
   renderFinkGrid();
   buildWeekPlan();
   renderAlignmentTable();
+  document.getElementById('od-en-note').style.display = lang === 'en' ? 'block' : 'none';
   saveState();
 }
 
@@ -1061,7 +1213,7 @@ function renderObjectives() {
 
   container.innerHTML = generatedObjectives.map((obj, i) => `
     <div class="objective-item">
-      <div class="objective-text">${obj.text}</div>
+      <div class="objective-text">${esc(obj.text)}</div>
       <div>
         <span class="objective-tag bloom-${bloomLevels[currentLang].findIndex(l=>l.id===obj.bloomId)+1}" style="padding:3px 8px;border-radius:12px;font-size:0.7rem;">${obj.bloom}</span>
         ${obj.fink ? `<span class="objective-tag" style="background:var(--secondary-light);color:var(--secondary);padding:3px 8px;border-radius:12px;font-size:0.7rem;margin-left:4px;">${obj.fink}</span>` : ''}
@@ -1231,15 +1383,15 @@ function renderAlignmentTable() {
 
   tbody.innerHTML = alignmentRows.map((row, i) => `
     <tr>
-      <td style="text-align:left;font-size:0.8rem;max-width:200px;">${row.objective}</td>
+      <td style="text-align:left;font-size:0.8rem;max-width:200px;">${esc(row.objective)}</td>
       <td><select onchange="alignmentRows[${i}].bloom=this.value" style="font-size:0.75rem;padding:4px;">
         <option value="">-</option>${bloomOpts}
       </select></td>
       <td><select onchange="alignmentRows[${i}].fink=this.value" style="font-size:0.75rem;padding:4px;">
         <option value="">-</option>${finkOpts}
       </select></td>
-      <td><input type="text" value="${row.activity}" onchange="alignmentRows[${i}].activity=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'活動':'Activity'}"></td>
-      <td><input type="text" value="${row.assessment}" onchange="alignmentRows[${i}].assessment=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'評価':'Assessment'}"></td>
+      <td><input type="text" value="${esc(row.activity)}" onchange="alignmentRows[${i}].activity=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'活動':'Activity'}"></td>
+      <td><input type="text" value="${esc(row.assessment)}" onchange="alignmentRows[${i}].assessment=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'評価':'Assessment'}"></td>
       <td><button class="btn btn-sm btn-outline" onclick="removeAlignRow(${i})">✕</button></td>
     </tr>
   `).join('');
@@ -1273,7 +1425,7 @@ function checkAlignment() {
   } else {
     feedback.innerHTML = `<span style="color:var(--warning);">${i18n[currentLang].alignWarn}</span>
     <ul style="margin-top:8px;font-size:0.8rem;padding-left:20px;">
-      ${incomplete.map(r => `<li>${r.objective.substring(0,40)}...</li>`).join('')}
+      ${incomplete.map(r => `<li>${esc(r.objective.substring(0,40))}...</li>`).join('')}
     </ul>`;
   }
 }
@@ -1289,6 +1441,329 @@ function exportAlignment() {
     text += [r.objective, r.bloom, r.fink, r.activity, r.assessment].join('\t') + '\n';
   });
   navigator.clipboard.writeText(text).then(() => alert(i18n[currentLang].copied));
+}
+
+// ===== ON-DEMAND CLASS DESIGN =====
+const OD_TOOLS = ['manaba', 'Teams', 'その他'];
+const OD_SELF = [
+  'オンデマンド教材は5〜10分で区切りや学修活動を入れ、合計90分相当にした',
+  'この授業回の学修活動の成果物や事後課題で、理解度と学修の質を確認できる',
+  '対面やチャット等を併用した迅速なフィードバックと双方向の機会を設計した',
+  '提供場所・課題提出期限を整理した',
+  'シラバス記載（オンデマンド明記・フィードバック方法・著作権転載禁止・生成AI方針）を確認した'
+];
+const OD_AI = {
+  A: ['活用推奨・条件付許可', '本授業の学修及び課題作成において、生成AI（HUアカウントで提供されるMicrosoft Copilot / Geminiを推奨）の活用を認める。ただし、生成された内容をそのまま転載することは認めず、自らの思考・見解を必ず盛り込むこと。利用した場合は、課題提出時に「利用ツール名、利用目的・プロンプトの概要」を明記すること。'],
+  B: ['特定用途のみ許可', 'アイデア出しや文章の推敲・要約補助としての利用は認めるが、専門知識の調査や最終解答・考察の作成への利用は禁止する。事実誤認（ハルシネーション）の有無を必ず信頼できる一次文献・教科書等で確認すること。'],
+  C: ['原則禁止', '基礎知識の確実な定着及び自律的な論理的思考力の育成（認知負債の抑止）を目的とするため、本授業における課題作成・試験等での生成AIの使用は原則禁止とする。']
+};
+const OD_AI_GRADING = '生成AIを利用して作成した提出物については、担当教員の指示に従い、利用した旨及び利用内容（例：ツール名、用途、参照資料等）を申告（明記）する。適切な申告がなされていない場合や、教員による方針に従っていない利用が認められた場合、再提出の指示や評価の対象外となる場合がある。なお、利用の可否や範囲、ルールが不明確な場合は、担当教員等へ確認する。';
+const OD_COPYRIGHT = '注意事項：オンライン講義（オンデマンド配信動画・講義スライド等を含む）に使われた資料及び情報を第三者に提供及び配信（SNSや動画共有サイトへの転載等）することは、著作権法上不当な行為となりますので、ルールを厳守してください。';
+const OD_COPYRIGHT_INPERSON = '授業で使用した資料および情報を無断で第三者に提供することは、著作権法上、不当な行為となるので、ルールを厳守してください。';
+
+// [text, minutes, tools(, video segments)]
+const OD_EXAMPLES = [
+  { pre: ['教科書該当章を通読し、重要用語3つを確認する', 30], post: ['小テストの誤答箇所を復習し、次回対面演習を予習する', 60], cols: [
+    [['動画①（5分×3区切り）\n到達目標と全体像、基準値・異常値の基本、概念と測定の要点を解説', 15, [0], 3], ['・用語確認クイズ（選択式5問）\n・誤答箇所の解説確認', 10, [0]]],
+    [['動画②（7+7+6分・3区切り）\n異常パターンの機序、典型データ3例の読解、臨床解釈の手順を実演', 20, [0], 3], ['・ワークシート提出（データ整理・分類表）\n・演習問題の根拠メモを作成', 20, [0]]],
+    [['動画③（5分×2区切り）\n臨床現場での注意点、偽陽性・生理的変動のポイント整理', 10, [0], 2], ['・確認小テスト（10問・自動採点）\n・ミニッツペーパー（疑問点・要点3行）', 15, [0]]] ] },
+  { pre: ['実習マニュアル該当頁を確認し、事前チェック項目に目を通す', 30], post: ['次回対面実習の持参物と手順の流れを最終確認する', 60], cols: [
+    [['動画①（7+8分・2区切り）\n演習の目的・安全ルール、評価・操作の全体フロー、手順の要点を概説', 15, [0], 2], ['・手順並び替えクイズ（安全確認）\n・危険箇所チェック記入', 10, [0]]],
+    [['動画②（7+7+6分・3区切り）\n模擬症例・トラブル事例を提示し、各区切りで確認の問い掛けを実施', 20, [0, 1], 3], ['・ワークシート提出（初期評価・対応案）\n・掲示板へ判断と根拠を投稿', 20, [0]]],
+    [['動画③（5分×2区切り）\n着眼点と次回演習の進め方・よくある見落としポイントを補足', 10, [0], 2], ['・掲示板で他学生2名の投稿にコメント\n・ミニッツペーパー（次回試したいこと）', 15, [0, 1]]] ] },
+  { pre: ['中間試験・既習小テストの自分の解答を見直す', 30], post: ['弱点単元の教科書を再確認し、後半初回テーマの予習を行う', 60], cols: [
+    [['動画①（5分×3区切り）\n中間試験の全体講評と正答率・つまずき設問TOP3を順に解説', 15, [0], 3], ['・誤答分析ワークシート提出（弱点を特定）\n・類題クイズに再挑戦', 15, [0]]],
+    [['動画②（5分×3区切り）\n複合ケースの読解：①解釈 ②鑑別 ③優先順位を段階的に解説', 15, [0], 3], ['・確認小テスト（応用ケース選択・記述）\n・掲示板で迷った選択肢と理由を共有', 20, [0, 1]]],
+    [['動画③（8+7分・2区切り）\n後半の学習内容と到達目標・専門科目や実習との接続を整理', 15, [0], 2], ['・ミニッツペーパー（後半の学習計画）\n・質問フォームへ疑問を投稿', 10, [0]]] ] }
+];
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function odDefaults() {
+  const block = () => ({ text: '', min: '', seg: '', tools: [false, false, false] });
+  return {
+    model: 'single', session: '', theme: '', from: '', to: '', otherRemote: '', reason: '',
+    cols: [0, 1, 2].map(() => ({ session: '', theme: '', t: block(), a: block() })),
+    pre: { text: '', min: '' }, post: { text: '', min: '' },
+    feedback: '', interaction: '', place: '', task: '', due: '', ai: '',
+    self: OD_SELF.map(() => false), memo: ''
+  };
+}
+
+// Copy saved values onto the defaults, keeping only known keys of the same type
+function odMerge(base, saved) {
+  if (!saved || typeof saved !== 'object') return base;
+  Object.keys(base).forEach(k => {
+    if (base[k] && typeof base[k] === 'object') odMerge(base[k], saved[k]);
+    else if (typeof saved[k] === typeof base[k]) base[k] = saved[k];
+  });
+  return base;
+}
+
+function odPath(path) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  return [keys.reduce((o, k) => o[k], onDemand), last];
+}
+
+function odBlockHtml(i, kind) {
+  const p = `cols.${i}.${kind}`;
+  const name = (kind === 't' ? '提示' : '活動') + '①②③'[i];
+  return `<div class="od-block ${kind === 'a' ? 'act' : ''}">
+    <h4>${kind === 't' ? '教員↓' : '学生↑'} ${name}</h4>
+    <textarea data-od="${p}.text" aria-label="${name}の内容" placeholder="${kind === 't' ? '動画教材のトピック' : ['例：クイズ、小テスト', '例：ワークシート、レポート', '例：掲示板、ミニッツペーパー'][i]}"></textarea>
+    <div class="od-mins">
+      <label><input type="number" min="0" data-od="${p}.min" aria-label="${name}の時間（分）">分</label>
+      ${kind === 't' ? `<label>動画の区切り数<input type="number" min="1" data-od="${p}.seg" aria-label="${name}の動画の区切り数"></label>` : ''}
+    </div>
+    <div class="od-tools">${OD_TOOLS.map((tool, n) => `<label><input type="checkbox" data-od="${p}.tools.${n}">${tool}</label>`).join('')}</div>
+  </div>`;
+}
+
+function setupOnDemand() {
+  document.getElementById('od-cols').innerHTML = [0, 1, 2].map(i => `<div>
+    <div data-od-show="split">
+      <label>${'①②③'[i]} 組み合わせる授業回<select data-od="cols.${i}.session"></select></label>
+      <label>${'①②③'[i]} テーマ<input type="text" data-od="cols.${i}.theme" placeholder="空欄なら授業計画のトピック"></label>
+    </div>
+    ${odBlockHtml(i, 't')}${odBlockHtml(i, 'a')}
+  </div>`).join('');
+  document.getElementById('od-self').innerHTML = OD_SELF.map((text, i) =>
+    `<label><input type="checkbox" data-od="self.${i}">${text}</label>`).join('');
+  document.getElementById('od-gen').innerHTML = ['授業計画', '授業方法', '成績評価の基準・方法', '受講生へのアドバイス'].map((name, i) => `
+    <div class="od-gen-head"><label for="od-gen-${i}">${name}</label>
+      <button class="btn btn-sm btn-outline" onclick="odCopy(odGenerate()[${i}][1])" aria-label="${name}をコピー">コピー</button></div>
+    <textarea id="od-gen-${i}" readonly></textarea>`).join('');
+
+  document.getElementById('panel-ondemand').addEventListener('input', e => {
+    const path = e.target.dataset.od;
+    if (!path) return;
+    const [obj, key] = odPath(path);
+    obj[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  });
+  // Also reacts to the syllabus tab (topics, number of sessions)
+  document.addEventListener('input', odRefresh);
+  document.addEventListener('change', odRefresh);
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-od'));
+  odRefresh();
+  odFill();
+}
+
+function odFill() {
+  document.querySelectorAll('#panel-ondemand [data-od]').forEach(el => {
+    const [obj, key] = odPath(el.dataset.od);
+    if (el.type === 'checkbox') el.checked = obj[key];
+    else if (el.type === 'radio') el.checked = el.value === obj[key];
+    else el.value = obj[key];
+  });
+}
+
+const odNum = v => Math.max(0, parseFloat(v) || 0);
+const odWeeks = () => parseInt(document.getElementById('num-weeks').value);
+const odWeekTopic = n => (weekData[n - 1] && weekData[n - 1].topic || '').trim();
+const odSum = kind => onDemand.cols.reduce((sum, c) => sum + odNum(c[kind].min), 0);
+
+function odDate(v) {
+  const m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(v);
+  if (!m) return '';
+  const day = '日月火水木金土'[new Date(+m[1], m[2] - 1, +m[3]).getDay()];
+  return `${+m[2]}月${+m[3]}日（${day}）${+m[4]}:${m[5]}`;
+}
+
+function odPeriod() {
+  if (!onDemand.from && !onDemand.to) return '';
+  return `${odDate(onDemand.from) || '●月●日 9:00'}〜${odDate(onDemand.to) || '●月●日 23:59'}まで`;
+}
+
+// Each check: [passed, message]
+function odSessionChecks() {
+  const od = onDemand, weeks = odWeeks(), checks = [];
+  if (od.model === 'single') {
+    if (!od.session) checks.push([false, '実施予定回を選んでください']);
+    else if (+od.session === 1) checks.push([false, '第1回は原則として対面で実施します。別の回を選んでください']);
+    else if (+od.session > weeks) checks.push([false, `授業回数（${weeks}回）を超えています`]);
+    else checks.push([true, `第${od.session}回をオンデマンドで実施（第1回は対面）`]);
+  } else {
+    const picked = od.cols.map(c => c.session).filter(Boolean);
+    if (picked.length < 3) checks.push([false, '①〜③の授業回をすべて選んでください']);
+    else if (new Set(picked).size < 3) checks.push([false, '同じ授業回が重複しています']);
+    else if (picked.some(n => +n > weeks)) checks.push([false, `授業回数（${weeks}回）を超えています`]);
+    else checks.push([true, `第${picked.join('・')}回にオンデマンド30分を組み合わせて実施`]);
+  }
+  const remote = 1 + odNum(od.otherRemote), max = Math.floor(weeks / 3);
+  checks.push([remote <= max, `遠隔授業 計${remote}回${od.model === 'split' ? '（30分×3回を1回と数えた場合）' : ''}／上限${max}回（${weeks}回の3分の1以内）`]);
+  if (od.from && od.to) {
+    const days = (new Date(od.to) - new Date(od.from)) / 86400000;
+    checks.push(days <= 0 ? [false, '受講可能期間の終了が開始より前になっています']
+      : [days < 8, days < 8 ? '受講可能期間を設定済み' : '受講可能期間が目安の1週間を超えています']);
+  } else checks.push([false, '受講可能期間が未設定です（可能な限り記載）']);
+  return checks;
+}
+
+function odDesignChecks() {
+  const od = onDemand, checks = [], total = odSum('t') + odSum('a');
+  if (od.model === 'single') {
+    checks.push([total === 90, `合計${total}分${total === 90 ? '' : total < 90 ? `（あと${90 - total}分）` : `（${total - 90}分超過）`}`]);
+  } else {
+    od.cols.forEach((c, i) => {
+      const m = odNum(c.t.min) + odNum(c.a.min);
+      checks.push([m === 30, `${'①②③'[i]} ${m}分／30分`]);
+    });
+  }
+  od.cols.forEach((c, i) => {
+    const n = '①②③'[i], min = odNum(c.t.min), seg = Math.max(1, odNum(c.t.seg));
+    if (!c.t.text.trim() || !min) checks.push([false, `提示${n}の内容と時間を記入してください`]);
+    else {
+      const each = Math.round(min / seg * 10) / 10;
+      checks.push([each >= 5 && each <= 10, `提示${n}の動画は1区切り約${each}分（目安5〜10分）`]);
+    }
+    if (!c.a.text.trim() || !odNum(c.a.min)) checks.push([false, `活動${n}の内容と時間を記入してください`]);
+  });
+  return checks;
+}
+
+function odSyllabusChecks() {
+  const od = onDemand;
+  const filled = (v, name) => [!!v.trim(), `${name}${v.trim() ? 'を記入済み' : 'が未記入です'}`];
+  const dueBad = od.due && od.from && od.due <= od.from;
+  return [
+    filled(od.feedback, '出席確認・フィードバック'),
+    filled(od.interaction, '双方向性の確保'),
+    filled(od.pre.text && od.post.text, '事前・事後学修'),
+    filled(od.place, '教材の提供場所'),
+    filled(od.task, '課題'),
+    dueBad ? [false, '課題の提出期限が受講開始より前になっています'] : filled(od.due, '課題の提出期限'),
+    filled(od.ai, '生成AIの利用方針')
+  ];
+}
+
+function odChecksHtml(checks) {
+  return checks.map(([ok, text]) => `<li class="${ok ? 'ok' : 'ng'}">${ok ? '✓' : '⚠'} ${esc(text)}</li>`).join('');
+}
+
+function odGenerate() {
+  const od = onDemand, weeks = odWeeks(), inperson = od.model === 'inperson';
+  const period = odPeriod() || (od.model === 'split' ? '授業内で指示' : '●月●日 9:00〜●月●日 23:59まで');
+  const common = [
+    `・教材・講義動画の提供：${od.place.trim() || '●●'}`,
+    `・受講可能期間：${period}`,
+    `・課題及び提出期限：${od.task.trim() || '●●'}　${od.due ? odDate(od.due) + 'まで' : '※追って指示'}`
+  ];
+  const plan = [];
+  for (let n = 1; n <= weeks; n++) {
+    const topic = odWeekTopic(n);
+    if (od.model === 'single' && +od.session === n) {
+      plan.push(`第${n}回【オンデマンド授業】${od.theme.trim() || topic || '●●'}（授業動画${odSum('t')}分、学習課題${odSum('a')}分）`, ...common);
+      continue;
+    }
+    plan.push(`第${n}回 ${topic || '●●'}`);
+    if (od.model === 'split') od.cols.forEach((c, i) => {
+      if (+c.session === n) plan.push(`・【オンデマンド授業（${i + 1}）】${c.theme.trim() || topic || '●●'}（授業動画${odNum(c.t.min)}分、学習課題${odNum(c.a.min)}分）`);
+    });
+  }
+  if (od.model === 'single' && !(+od.session >= 1 && +od.session <= weeks)) plan.push('※オンデマンド授業の実施予定回が未選択です');
+  if (od.model === 'split') plan.push('', '【オンデマンド授業】上記授業計画の中でオンデマンド配信授業を3回行います。', ...common);
+  if (inperson) plan.push('', '【注意】', 'この授業ではオンデマンド配信授業は実施せず、全て対面授業で行います。', '対面授業日は、UNIPA（manaba）により別途お知らせします。');
+  else {
+    const study = (name, o) => o.text.trim() ? [`${name}：${o.text.trim()}${odNum(o.min) ? `（目安${odNum(o.min)}分）` : ''}`] : [];
+    const lines = [...study('事前学修', od.pre), ...study('事後学修', od.post)];
+    if (lines.length) plan.push('', '【オンデマンド授業の事前・事後学修】', ...lines);
+  }
+
+  const method = [], grading = [], advice = [];
+  if (!inperson) {
+    const used = OD_TOOLS.slice(0, 2).filter((_, n) => od.cols.some(c => c.t.tools[n] || c.a.tools[n]));
+    method.push(`本科目は対面授業を基本とし、一部でオンデマンド授業を実施する。使用ツール：${used.join('、') || '●●'}`);
+    if (od.interaction.trim()) method.push(`質疑応答・意見交換：${od.interaction.trim()}`);
+    grading.push('オンデマンド授業の課題も、対面授業と同様に成績評価の対象とする。');
+    grading.push(`課題へのフィードバック：${od.feedback.trim() || '●●'}`);
+  }
+  method.push(`【生成AIに関する利用方針】\n${od.ai ? OD_AI[od.ai].join('：') : '●●（A〜Cから選択してください）'}`);
+  grading.push(`【生成AI利用の明示】\n${OD_AI_GRADING}`);
+  advice.push(inperson ? OD_COPYRIGHT_INPERSON : OD_COPYRIGHT);
+  return [['授業計画', plan.join('\n')], ['授業方法', method.join('\n')], ['成績評価の基準・方法', grading.join('\n')], ['受講生へのアドバイス', advice.join('\n')]];
+}
+
+function odRefresh() {
+  captureWeeks();
+  const od = onDemand, weeks = odWeeks();
+  document.querySelectorAll('#panel-ondemand [data-od-show]').forEach(el => {
+    el.style.display = el.dataset.odShow.split(' ').includes(od.model) ? '' : 'none';
+  });
+  document.querySelectorAll('#panel-ondemand select[data-od$="session"]').forEach(sel => {
+    const [obj, key] = odPath(sel.dataset.od);
+    const count = Math.max(weeks, +obj[key] || 0);
+    sel.innerHTML = '<option value="">選択してください</option>' + Array.from({ length: count }, (_, i) =>
+      `<option value="${i + 1}">第${i + 1}回 ${esc(odWeekTopic(i + 1))}</option>`).join('');
+    sel.value = obj[key];
+  });
+
+  const total = odSum('t') + odSum('a'), scale = Math.max(90, total);
+  document.getElementById('od-bar').innerHTML = od.cols.map((c, i) => ['t', 'a'].map(k => {
+    const m = odNum(c[k].min);
+    return m ? `<span class="${k}" style="width:${m / scale * 100}%">${k === 't' ? '提示' : '活動'}${'①②③'[i]} ${m}分</span>` : '';
+  }).join('')).join('');
+  document.getElementById('od-total').textContent = `教材 ${odSum('t')}分 ＋ 活動 ${odSum('a')}分 ＝ ${total}分（授業時間外の学修は別枠）`;
+  document.getElementById('od-msg1').innerHTML = odChecksHtml(odSessionChecks());
+  document.getElementById('od-msg2').innerHTML = odChecksHtml(odDesignChecks());
+  document.getElementById('od-auto').innerHTML = odChecksHtml([...odSessionChecks(), ...odDesignChecks(), ...odSyllabusChecks()]);
+  odGenerate().forEach(([, text], i) => { document.getElementById('od-gen-' + i).value = text; });
+}
+
+function odLoadExample(n) {
+  const od = onDemand, ex = OD_EXAMPLES[n];
+  const hasInput = od.pre.text || od.post.text || od.cols.some(c => c.t.text || c.a.text || c.t.min || c.a.min);
+  if (hasInput && !confirm('Work 2 に記入済みの内容を記入例で上書きします。よろしいですか？')) return;
+  const block = ([text, min, tools, seg]) => ({ text, min: String(min), seg: seg ? String(seg) : '', tools: OD_TOOLS.map((_, i) => tools.includes(i)) });
+  ex.cols.forEach(([t, a], i) => { od.cols[i].t = block(t); od.cols[i].a = block(a); });
+  od.pre = { text: ex.pre[0], min: String(ex.pre[1]) };
+  od.post = { text: ex.post[0], min: String(ex.post[1]) };
+  odFill();
+  odRefresh();
+  saveState();
+}
+
+async function odCopy(text) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { // Clipboard API is often blocked inside iframes
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove();
+  }
+  document.getElementById('od-copy-status').textContent = ok ? 'コピーしました。' : 'コピーできませんでした。文案を選択して手動でコピーしてください。';
+}
+
+function odPrint() {
+  const od = onDemand;
+  const row = (name, value) => `<tr><th>${name}</th><td>${esc(value)}</td></tr>`;
+  const mins = o => odNum(o.min) ? `${odNum(o.min)}分` : '';
+  const course = document.getElementById('syl-course-name').value || document.getElementById('course-subject').value;
+  const model = { single: '単独回（90分）', split: '分割回（30分×3回）', inperson: '全回対面' }[od.model];
+  let html = `<h1>オンデマンド授業 90分セッション設計ワークシート</h1><table>${row('科目名', course)}${row('実施モデル', model)}</table>`;
+  if (od.model !== 'inperson') {
+    const sessions = od.model === 'single'
+      ? row('実施予定回', od.session && `第${od.session}回`) + row('テーマ', od.theme || odWeekTopic(+od.session))
+      : od.cols.map((c, i) => row(`オンデマンド（${i + 1}）`, c.session && `第${c.session}回　${c.theme || odWeekTopic(+c.session)}`)).join('');
+    html += `<h2>Work 1　実施回</h2><table>${sessions}${row('受講可能期間', odPeriod())}${row('理由・前後のつながり', od.reason)}</table>
+      <h2>Work 2　90分セッション設計</h2><table><tr><th>区分</th><th>内容</th><th>時間</th><th>ツール</th></tr>
+      <tr><th>事前学修</th><td>${esc(od.pre.text)}</td><td>${mins(od.pre)}</td><td></td></tr>
+      ${od.cols.map((c, i) => ['t', 'a'].map(k => `<tr><th>${k === 't' ? '↓ 提示' : '↑ 活動'}${'①②③'[i]}</th><td>${esc(c[k].text)}</td><td>${mins(c[k])}</td><td>${OD_TOOLS.filter((_, n) => c[k].tools[n]).join('、')}</td></tr>`).join('')).join('')}
+      <tr><th>事後学修</th><td>${esc(od.post.text)}</td><td>${mins(od.post)}</td><td></td></tr>
+      <tr><th>合計</th><td colspan="3">教材 ${odSum('t')}分 ＋ 活動 ${odSum('a')}分 ＝ ${odSum('t') + odSum('a')}分（授業時間外の学修は別枠）</td></tr></table>
+      <h2>Work 3　フィードバックと双方向性</h2><table>${row('① 出席確認・フィードバック', od.feedback)}${row('② 双方向性の確保', od.interaction)}</table>
+      <h2>セルフチェックリスト</h2>${OD_SELF.map((text, i) => `<div>${od.self[i] ? '☑' : '☐'} ${text}</div>`).join('')}
+      <h2>気づき・Q&amp;Aメモ</h2><table><tr><td style="height:18mm">${esc(od.memo)}</td></tr></table>`;
+  }
+  html += `<h2>シラバス文案</h2><table>${odGenerate().map(([name, text]) => row(name, text)).join('')}</table>`;
+  document.getElementById('od-print').innerHTML = html;
+  document.body.classList.add('printing-od');
+  window.print();
 }
 
 // Initialize
