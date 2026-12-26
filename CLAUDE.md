@@ -13,7 +13,7 @@
 - **Fink's Significant Learning Taxonomy** (Fink, 2003): 基礎的知識、応用、統合、人間の次元、関心、学び方の学習
 - **Constructive Alignment** (Biggs, 2003): 学習目標・教授活動・評価方法の三者整合性
 
-## 4つの機能タブ
+## 5つの機能タブ
 
 ### 1. 学習目標ジェネレーター (`panel-objectives`)
 - Bloomの6段階をクリックで複数選択 → `selectedBlooms[]`
@@ -36,6 +36,15 @@
 - `alignmentRows[]` で状態管理
 - 整合性チェック: 活動・評価が未設定の目標を検出して警告
 
+### 5. オンデマンド授業設計 (`panel-ondemand`)
+- FD研修会ワークシート（Work 1〜3）に対応。実施モデルは単独回／分割回／全回対面
+- 状態は `onDemand`（構造は `odDefaults()`）。入力欄は `data-od="パス"` で自動的に結びつく
+- `odRefresh()` が表示切替・90分の集計・自動チェック・シラバス文案を更新。関数は `od` 接頭辞
+- 記入例は `OD_EXAMPLES`、シラバス定型文は `OD_AI` / `OD_COPYRIGHT` などの定数
+- 回数・各回トピックは `num-weeks` と `weekData` を参照（逆方向の書き込みはしない）
+- 現在は日本語のみ（英語表示時は注記を出す）
+- ユーザー入力を `innerHTML` に入れるときは必ず `esc()` を通す
+
 ### 用語集 (`#glossary`)
 - タブ外（全タブ共通・常時表示）の折りたたみカード
 - `glossary[]`（ja/en/dja/den）を `renderGlossary()` で描画、検索フィルタ付き
@@ -56,6 +65,7 @@ i18n[lang]            // 全UIテキストの翻訳キー
 - [ ] ルーブリックテンプレートの追加（ディスカッション、ポートフォリオ、ピア評価等に固有テンプレート）
 - [ ] 学習目標のABCD形式対応（Audience, Behavior, Condition, Degree）
 - [x] ローカルストレージによるデータ永続化（`saveState()`/`loadState()`、キー `cahe-syllabus-v1`、ヘッダーのリセットボタンで消去）
+- [ ] オンデマンド授業設計の英語対応、整合性マトリクスとの連携
 - [ ] DP（ディプロマ・ポリシー）との対応マッピング機能
 
 ## 配布
