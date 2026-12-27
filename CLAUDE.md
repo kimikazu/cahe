@@ -28,7 +28,7 @@
 
 ### 3. 評価・ルーブリック生成 (`panel-assessment`)
 - 評価方法（レポート/プレゼン/プロジェクト等）×ブルームレベルを選択
-- `rubricTemplates` オブジェクトから4段階ルーブリックを自動生成
+- `rubricTemplates` オブジェクトから3〜5段階（標準は4）のルーブリックを自動生成。段階数と使用レベルの対応は `rubricScales`、見出しは `i18n[lang].rubricGrades`
 - レポート・プレゼンテーション・プロジェクトに固有テンプレートあり、他は汎用
 
 ### 4. 整合性マトリクス (`panel-alignment`)
@@ -53,7 +53,7 @@
 ```javascript
 bloomLevels[lang]     // 各レベルの id, name, desc, verbs[]
 finkCategories[lang]  // 各カテゴリの id, name, desc
-rubricTemplates[lang] // 評価方法別の criteria[], levels{4,3,2,1}
+rubricTemplates[lang] // 評価方法別の criteria[], levels{4,3,mid,2,1}（midは5段階専用）
 alignmentRows[]       // {objective, bloom, fink, activity, assessment}
 i18n[lang]            // 全UIテキストの翻訳キー
 ```

@@ -292,6 +292,7 @@ textarea { resize: vertical; min-height: 80px; }
 .rubric-table th { background: var(--secondary-light); color: var(--secondary); }
 .rubric-level-4 { background: #d1fae5; }
 .rubric-level-3 { background: #e8f0fe; }
+.rubric-level-mid { background: #f1f5f9; }
 .rubric-level-2 { background: #fef3c7; }
 .rubric-level-1 { background: #fef2f2; }
 
@@ -527,6 +528,14 @@ textarea { resize: vertical; min-height: 80px; }
           <option value="create" data-ja="創造" data-en="Create">創造</option>
         </select>
       </div>
+      <div class="form-group">
+        <label id="lbl-rubric-levels" for="rubric-levels">評価の段階数</label>
+        <select id="rubric-levels" onchange="if (document.getElementById('rubric-output').innerHTML) generateRubric()">
+          <option value="3" data-ja="3段階" data-en="3 levels">3段階</option>
+          <option value="4" data-ja="4段階（標準）" data-en="4 levels (default)" selected>4段階（標準）</option>
+          <option value="5" data-ja="5段階" data-en="5 levels">5段階</option>
+        </select>
+      </div>
     </div>
 
     <button class="btn btn-secondary" onclick="generateRubric()" id="btn-gen-rubric">ルーブリックを生成</button>
@@ -702,7 +711,7 @@ let weekData = []; // [{topic, activity, assess}] indexed by week (0-based)
 
 // ===== PERSISTENCE (localStorage) =====
 const STORAGE_KEY = 'cahe-syllabus-v1';
-const PERSIST_FIELDS = ['course-subject','course-topic','num-weeks','syl-course-name','assess-objective','assess-method','assess-bloom'];
+const PERSIST_FIELDS = ['course-subject','course-topic','num-weeks','syl-course-name','assess-objective','assess-method','assess-bloom','rubric-levels'];
 let restoring = false;
 
 function captureWeeks() {
@@ -792,7 +801,8 @@ const i18n = {
     phAssessObj: '学習目標を入力',
     phAlignObj: '学習目標を入力',
     phCourseName: 'コース名を入力',
-    rubricCriteria: '評価基準', rubricExcellent: '秀（4）', rubricGood: '優（3）', rubricAdequate: '良（2）', rubricDeveloping: '可（1）',
+    lblRubricLevels: '評価の段階数', rubricCriteria: '評価基準',
+    rubricGrades: { 3: ['優（3）','良（2）','可（1）'], 4: ['秀（4）','優（3）','良（2）','可（1）'], 5: ['秀（5）','優（4）','良（3）','可（2）','不可（1）'] },
     copied: 'コピーしました！',
     alignOk: '✓ 整合性は概ね確保されています。',
     btnReset: 'リセット',
@@ -841,7 +851,8 @@ const i18n = {
     phAssessObj: 'Enter learning objective',
     phAlignObj: 'Enter learning objective',
     phCourseName: 'Enter course name',
-    rubricCriteria: 'Criteria', rubricExcellent: 'Excellent (4)', rubricGood: 'Good (3)', rubricAdequate: 'Adequate (2)', rubricDeveloping: 'Developing (1)',
+    lblRubricLevels: 'Number of Levels', rubricCriteria: 'Criteria',
+    rubricGrades: { 3: ['Excellent (3)','Good (2)','Developing (1)'], 4: ['Excellent (4)','Good (3)','Adequate (2)','Developing (1)'], 5: ['Excellent (5)','Good (4)','Satisfactory (3)','Developing (2)','Beginning (1)'] },
     copied: 'Copied!',
     alignOk: '✓ Alignment is generally maintained.',
     btnReset: 'Reset',
@@ -890,6 +901,9 @@ const finkCategories = {
   ]
 };
 
+// Template levels used for each number of levels, highest first ('mid' sits between 3 and 2)
+const rubricScales = { 3: [4, 3, 2], 4: [4, 3, 2, 1], 5: [4, 3, 'mid', 2, 1] };
+
 const rubricTemplates = {
   ja: {
     report: {
@@ -897,6 +911,7 @@ const rubricTemplates = {
       levels: {
         4: ['論旨が一貫し構成が明確','多角的で深い分析','適切で十分な根拠','学術的で読みやすい'],
         3: ['概ね論理的な構成','適切な分析','概ね適切な根拠','明瞭な文章'],
+        mid: ['構成は整うが論理のつながりに弱さ','基本的な分析にとどまる','根拠はあるが一部に不足','意味は通るが一部読みにくい'],
         2: ['一部論理が不明確','表面的な分析','根拠が不十分','改善が必要'],
         1: ['構成が不明確','分析が欠如','根拠がない','大幅な改善が必要']
       }
@@ -906,6 +921,7 @@ const rubricTemplates = {
       levels: {
         4: ['深い理解に基づく内容','聴衆を引き込む発表','明快な構成と時間管理','的確で発展的な回答'],
         3: ['適切な内容','分かりやすい発表','概ね良い構成','適切な回答'],
+        mid: ['基本的な内容を押さえている','伝わるが工夫の余地あり','構成はあるが時間配分に課題','基本的な質問には回答'],
         2: ['内容に不足あり','一方的な発表','構成に改善必要','回答が不十分'],
         1: ['準備不足','伝わりにくい','構成が不明確','回答困難']
       }
@@ -915,6 +931,7 @@ const rubricTemplates = {
       levels: {
         4: ['独創的で意義ある課題','適切で革新的な方法','高品質で完成度が高い','深い省察と改善提案'],
         3: ['適切な課題設定','妥当な方法論','十分な品質','適切な省察'],
+        mid: ['妥当だが課題の絞り込みが不足','妥当だが方法の説明が不足','基本的な品質を満たす','省察はあるが改善策が不明確'],
         2: ['課題が曖昧','方法に改善必要','品質に課題あり','省察が浅い'],
         1: ['課題が不適切','方法が不適切','未完成','省察がない']
       }
@@ -926,6 +943,7 @@ const rubricTemplates = {
       levels: {
         4: ['Coherent and clearly organized','Multifaceted, deep analysis','Appropriate and sufficient evidence','Academic and readable'],
         3: ['Generally logical structure','Adequate analysis','Mostly appropriate evidence','Clear writing'],
+        mid: ['Organized, but links between ideas are weak','Basic analysis','Evidence present, with some gaps','Understandable, but uneven'],
         2: ['Some logical gaps','Surface-level analysis','Insufficient evidence','Needs improvement'],
         1: ['Unclear structure','Lacks analysis','No evidence','Major revision needed']
       }
@@ -935,6 +953,7 @@ const rubricTemplates = {
       levels: {
         4: ['Deep understanding shown','Engaging delivery','Clear structure & timing','Insightful responses'],
         3: ['Adequate content','Clear delivery','Good organization','Appropriate responses'],
+        mid: ['Covers the basic content','Understandable, could be more engaging','Structured, but timing is uneven','Answers basic questions'],
         2: ['Content gaps','One-sided delivery','Needs better structure','Insufficient responses'],
         1: ['Underprepared','Hard to follow','Unclear structure','Unable to respond']
       }
@@ -944,6 +963,7 @@ const rubricTemplates = {
       levels: {
         4: ['Original and significant','Appropriate and innovative','High quality, complete','Deep reflection with proposals'],
         3: ['Appropriate definition','Valid methodology','Sufficient quality','Adequate reflection'],
+        mid: ['Reasonable, but not well focused','Valid, but not fully explained','Meets basic quality','Reflects, but improvements are unclear'],
         2: ['Vague definition','Methods need improvement','Quality issues','Shallow reflection'],
         1: ['Inappropriate','Inappropriate methods','Incomplete','No reflection']
       }
@@ -1079,6 +1099,7 @@ function setLang(lang) {
   document.getElementById('syl-info').textContent = t.sylInfo;
   document.getElementById('assess-title').textContent = t.assessTitle;
   document.getElementById('assess-info').textContent = t.assessInfo;
+  document.getElementById('lbl-rubric-levels').textContent = t.lblRubricLevels;
   document.getElementById('btn-gen-rubric').textContent = t.btnGenRubric;
   document.getElementById('rubric-result-title').textContent = t.rubricResultTitle;
   document.getElementById('btn-copy-rubric').textContent = t.btnCopyRubric;
@@ -1332,22 +1353,19 @@ function generateRubric() {
   const template = rubricTemplates[currentLang][method] || rubricTemplates[currentLang].report;
   const t = i18n[currentLang];
 
+  const count = document.getElementById('rubric-levels').value;
+  const scale = rubricScales[count];
+
   let html = `<table class="rubric-table">
     <thead><tr>
       <th>${t.rubricCriteria}</th>
-      <th>${t.rubricExcellent}</th>
-      <th>${t.rubricGood}</th>
-      <th>${t.rubricAdequate}</th>
-      <th>${t.rubricDeveloping}</th>
+      ${t.rubricGrades[count].map(g => `<th>${g}</th>`).join('')}
     </tr></thead><tbody>`;
 
   template.criteria.forEach((criterion, i) => {
     html += `<tr>
       <td><strong>${criterion}</strong></td>
-      <td class="rubric-level-4">${template.levels[4][i]}</td>
-      <td class="rubric-level-3">${template.levels[3][i]}</td>
-      <td class="rubric-level-2">${template.levels[2][i]}</td>
-      <td class="rubric-level-1">${template.levels[1][i]}</td>
+      ${scale.map(l => `<td class="rubric-level-${l}">${template.levels[l][i]}</td>`).join('')}
     </tr>`;
   });
 
