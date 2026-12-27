@@ -278,6 +278,8 @@ textarea { resize: vertical; min-height: 80px; }
   font-size: 0.8rem;
 }
 
+input.missing { border-color: var(--warning); background: var(--warning-light); }
+
 /* Rubric */
 .rubric-table {
   width: 100%;
@@ -804,12 +806,13 @@ const i18n = {
     lblRubricLevels: '評価の段階数', rubricCriteria: '評価基準',
     rubricGrades: { 3: ['優（3）','良（2）','可（1）'], 4: ['秀（4）','優（3）','良（2）','可（1）'], 5: ['秀（5）','優（4）','良（3）','可（2）','不可（1）'] },
     copied: 'コピーしました！',
-    alignOk: '✓ 整合性は概ね確保されています。',
+    alignOk: '✓ すべての学習目標に教授活動と評価方法が設定されています。活動と評価の内容が、目標で求める水準に合っているかもご確認ください。',
     btnReset: 'リセット',
     glossaryTitle: '用語集',
     phGlossary: '用語を検索',
     confirmReset: 'ブラウザに自動保存された入力内容をすべて消去します。よろしいですか？',
-    alignWarn: '⚠ 一部の学習目標に対応する評価方法が未設定です。'
+    alignWarn: n => `⚠ ${n}件の学習目標に未設定の項目があります。`,
+    alignMissing: items => `${items.join('・')}が未設定`
   },
   en: {
     title: 'Syllabus Design Tool',
@@ -854,12 +857,13 @@ const i18n = {
     lblRubricLevels: 'Number of Levels', rubricCriteria: 'Criteria',
     rubricGrades: { 3: ['Excellent (3)','Good (2)','Developing (1)'], 4: ['Excellent (4)','Good (3)','Adequate (2)','Developing (1)'], 5: ['Excellent (5)','Good (4)','Satisfactory (3)','Developing (2)','Beginning (1)'] },
     copied: 'Copied!',
-    alignOk: '✓ Alignment is generally maintained.',
+    alignOk: '✓ Every objective has a teaching activity and an assessment. Please also confirm that they match the level each objective calls for.',
     btnReset: 'Reset',
     glossaryTitle: 'Glossary',
     phGlossary: 'Search terms',
     confirmReset: 'This will erase all input auto-saved in this browser. Continue?',
-    alignWarn: '⚠ Some learning objectives lack corresponding assessment methods.'
+    alignWarn: n => `⚠ Objectives with missing items: ${n}`,
+    alignMissing: items => `missing: ${items.join(', ')}`
   }
 };
 
@@ -1063,6 +1067,7 @@ function init() {
   setupOnDemand();
   document.addEventListener('input', saveState);
   document.addEventListener('change', saveState);
+  document.getElementById('alignment-tbody').addEventListener('change', refreshAlignmentCheck);
 }
 
 function setupTabs() {
@@ -1423,6 +1428,7 @@ function renderAlignmentTable() {
       if (alignmentRows[i].fink) selects[1].value = alignmentRows[i].fink;
     });
   }, 0);
+  refreshAlignmentCheck();
   saveState();
 }
 
@@ -1432,20 +1438,38 @@ function removeAlignRow(i) {
 }
 
 function checkAlignment() {
+  const t = i18n[currentLang];
   const feedback = document.getElementById('alignment-feedback');
   feedback.style.display = 'block';
 
-  const incomplete = alignmentRows.filter(r => !r.activity || !r.assessment);
-  if (incomplete.length === 0 && alignmentRows.length > 0) {
-    feedback.innerHTML = `<span style="color:var(--accent);">${i18n[currentLang].alignOk}</span>`;
-  } else if (alignmentRows.length === 0) {
+  const isEmpty = v => !(v || '').trim();
+  const incomplete = [];
+  document.querySelectorAll('#alignment-tbody tr').forEach((tr, i) => {
+    const row = alignmentRows[i];
+    const missing = [];
+    [['activity', t.thActivity], ['assessment', t.thAssess]].forEach(([key, label], n) => {
+      const empty = isEmpty(row[key]);
+      tr.querySelectorAll('input')[n].classList.toggle('missing', empty);
+      if (empty) missing.push(label);
+    });
+    if (missing.length) incomplete.push({ no: i + 1, objective: row.objective, missing });
+  });
+
+  if (alignmentRows.length === 0) {
     feedback.innerHTML = `<span style="color:var(--text-muted);">${currentLang==='ja'?'学習目標を追加してください。':'Please add learning objectives.'}</span>`;
+  } else if (incomplete.length === 0) {
+    feedback.innerHTML = `<span style="color:var(--accent);">${t.alignOk}</span>`;
   } else {
-    feedback.innerHTML = `<span style="color:var(--warning);">${i18n[currentLang].alignWarn}</span>
+    feedback.innerHTML = `<span style="color:var(--warning);">${t.alignWarn(incomplete.length)}</span>
     <ul style="margin-top:8px;font-size:0.8rem;padding-left:20px;">
-      ${incomplete.map(r => `<li>${esc(r.objective.substring(0,40))}...</li>`).join('')}
+      ${incomplete.map(r => `<li>${r.no}. ${esc(r.objective.length > 40 ? r.objective.substring(0,40) + '…' : r.objective)} — <strong>${t.alignMissing(r.missing)}</strong></li>`).join('')}
     </ul>`;
   }
+}
+
+// Keep the result in step with the table once the check has been run
+function refreshAlignmentCheck() {
+  if (document.getElementById('alignment-feedback').style.display !== 'none') checkAlignment();
 }
 
 function exportAlignment() {
@@ -1580,6 +1604,8 @@ function odFill() {
 
 const odNum = v => Math.max(0, parseFloat(v) || 0);
 const odWeeks = () => parseInt(document.getElementById('num-weeks').value);
+// In the split model one session becomes 30 min x 3, leaving one fewer numbered session
+const odSessions = () => odWeeks() - (onDemand.model === 'split' ? 1 : 0);
 const odWeekTopic = n => (weekData[n - 1] && weekData[n - 1].topic || '').trim();
 const odSum = kind => onDemand.cols.reduce((sum, c) => sum + odNum(c[kind].min), 0);
 
@@ -1607,9 +1633,10 @@ function odSessionChecks() {
     const picked = od.cols.map(c => c.session).filter(Boolean);
     if (picked.length < 3) checks.push([false, '①〜③の授業回をすべて選んでください']);
     else if (new Set(picked).size < 3) checks.push([false, '同じ授業回が重複しています']);
-    else if (picked.some(n => +n > weeks)) checks.push([false, `授業回数（${weeks}回）を超えています`]);
+    else if (picked.some(n => +n > odSessions())) checks.push([false, `分割回では対面授業は第${odSessions()}回までです。組み合わせる回を選び直してください`]);
     else checks.push([true, `第${picked.join('・')}回にオンデマンド30分を組み合わせて実施`]);
   }
+  if (od.model === 'split' && odWeekTopic(weeks)) checks.push([false, `分割回では対面授業は${odSessions()}回です。授業計画の第${weeks}回「${odWeekTopic(weeks)}」は文案に含まれません`]);
   const remote = 1 + odNum(od.otherRemote), max = Math.floor(weeks / 3);
   checks.push([remote <= max, `遠隔授業 計${remote}回${od.model === 'split' ? '（30分×3回を1回と数えた場合）' : ''}／上限${max}回（${weeks}回の3分の1以内）`]);
   if (od.from && od.to) {
@@ -1670,7 +1697,7 @@ function odGenerate() {
     `・課題及び提出期限：${od.task.trim() || '●●'}　${od.due ? odDate(od.due) + 'まで' : '※追って指示'}`
   ];
   const plan = [];
-  for (let n = 1; n <= weeks; n++) {
+  for (let n = 1; n <= odSessions(); n++) {
     const topic = odWeekTopic(n);
     if (od.model === 'single' && +od.session === n) {
       plan.push(`第${n}回【オンデマンド授業】${od.theme.trim() || topic || '●●'}（授業動画${odSum('t')}分、学習課題${odSum('a')}分）`, ...common);
@@ -1706,13 +1733,13 @@ function odGenerate() {
 
 function odRefresh() {
   captureWeeks();
-  const od = onDemand, weeks = odWeeks();
+  const od = onDemand;
   document.querySelectorAll('#panel-ondemand [data-od-show]').forEach(el => {
     el.style.display = el.dataset.odShow.split(' ').includes(od.model) ? '' : 'none';
   });
   document.querySelectorAll('#panel-ondemand select[data-od$="session"]').forEach(sel => {
     const [obj, key] = odPath(sel.dataset.od);
-    const count = Math.max(weeks, +obj[key] || 0);
+    const count = Math.max(odSessions(), +obj[key] || 0);
     sel.innerHTML = '<option value="">選択してください</option>' + Array.from({ length: count }, (_, i) =>
       `<option value="${i + 1}">第${i + 1}回 ${esc(odWeekTopic(i + 1))}</option>`).join('');
     sel.value = obj[key];
