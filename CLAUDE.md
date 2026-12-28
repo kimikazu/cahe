@@ -16,25 +16,27 @@
 ## 5つの機能タブ
 
 ### 1. 学習目標ジェネレーター (`panel-objectives`)
-- Bloomの6段階をクリックで複数選択 → `selectedBlooms[]`
-- Finkの6カテゴリを任意選択 → `selectedFinks[]`
-- 科目名・トピックを入力し、適切な動詞を使った目標文を自動生成
+- Bloomの6段階をクリックで複数選択 → `selectedBlooms[]`。1レベルにつき1行を表示
+- Finkの6カテゴリを任意選択 → `selectedFinks[]`（各行のFink欄の候補になる）
+- 各行で対象・動詞（プルダウン／自由入力）・Finkを選ぶと目標文を組み立てる。ランダム割り当てはしない
+- 手で直した目標文（`edited`）は、科目名・トピック・文型・言語を変えても上書きしない
 - 生成結果は `generatedObjectives[]` に保持、整合性マトリクスへ直接追加可能
 
 ### 2. シラバス構成ビルダー (`panel-syllabus`)
 - 8/10/15/16回の授業計画を一覧で構成
-- 各週にトピック（テキスト入力）、教授活動（select）、評価方法（select）を設定
+- 各週にトピック（テキスト入力）、教授活動（select）、評価方法（select）、対応する学習目標（`alignmentRows` のチェックボックス）を設定
+- どの回にも対応していない目標を `renderGoalCoverage()` で警告
 - テキスト形式でエクスポート（クリップボードコピー）
 
 ### 3. 評価・ルーブリック生成 (`panel-assessment`)
 - 評価方法（レポート/プレゼン/プロジェクト等）×ブルームレベルを選択
-- `rubricTemplates` オブジェクトから4段階ルーブリックを自動生成
-- レポート・プレゼンテーション・プロジェクトに固有テンプレートあり、他は汎用
+- `rubricTemplates` オブジェクトから3〜5段階（標準は4）のルーブリックを自動生成。段階数と使用レベルの対応は `rubricScales`、見出しは `i18n[lang].rubricGrades`
+- 1行目は選んだブルームレベルの観点（`rubricBloom`）、以降は評価方法ごとの観点。8種類すべてに固有テンプレートあり
 
 ### 4. 整合性マトリクス (`panel-alignment`)
 - 学習目標を行、Bloom/Fink/教授活動/評価方法を列としたマトリクス
 - `alignmentRows[]` で状態管理
-- 整合性チェック: 活動・評価が未設定の目標を検出して警告
+- 整合性チェック: 目標ごとに、教授活動・評価方法のどちらが未設定かを示す。加えて `alignmentHints()` がキーワードで、高次の目標に知識確認だけの評価や講義だけの活動がないかを助言する。一度実行すると表の変更に追従
 
 ### 5. オンデマンド授業設計 (`panel-ondemand`)
 - FD研修会ワークシート（Work 1〜3）に対応。実施モデルは単独回／分割回／全回対面
@@ -53,8 +55,10 @@
 ```javascript
 bloomLevels[lang]     // 各レベルの id, name, desc, verbs[]
 finkCategories[lang]  // 各カテゴリの id, name, desc
-rubricTemplates[lang] // 評価方法別の criteria[], levels{4,3,2,1}
-alignmentRows[]       // {objective, bloom, fink, activity, assessment}
+rubricTemplates[lang] // 評価方法別の criteria[], levels{4,3,mid,2,1}（midは5段階専用）
+alignmentRows[]       // {id, objective, bloom, fink, activity, assessment}（bloom/finkは表示名でなくid）
+generatedObjectives[] // {bloomId, object, verb（番号, -1は自由入力）, customVerb, finkId, text, edited}
+alignSuggestions[lang] // レベル別の [教授活動[], 評価方法[]] の候補
 i18n[lang]            // 全UIテキストの翻訳キー
 ```
 
@@ -62,7 +66,7 @@ i18n[lang]            // 全UIテキストの翻訳キー
 - [ ] Bloomの知識次元（事実的/概念的/手続き的/メタ認知的）の追加（現在は認知プロセス次元のみ）
 - [ ] 動詞データベースの拡充（各レベル20語以上）
 - [ ] CSV/PDFエクスポート機能
-- [ ] ルーブリックテンプレートの追加（ディスカッション、ポートフォリオ、ピア評価等に固有テンプレート）
+- [x] ルーブリックテンプレートの追加（ディスカッション、ポートフォリオ、ピア評価等に固有テンプレート）
 - [ ] 学習目標のABCD形式対応（Audience, Behavior, Condition, Degree）
 - [x] ローカルストレージによるデータ永続化（`saveState()`/`loadState()`、キー `cahe-syllabus-v1`、ヘッダーのリセットボタンで消去）
 - [ ] オンデマンド授業設計の英語対応、整合性マトリクスとの連携

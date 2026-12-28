@@ -13,9 +13,9 @@
 
 | 機能 | Feature | 説明 |
 |------|---------|------|
-| 学習目標ジェネレーター | Learning Objectives Generator | Bloom's × Fink's の組み合わせで目標文を自動生成 |
+| 学習目標ジェネレーター | Learning Objectives Generator | Bloom's のレベルごとに動詞を選び、目標文を組み立て（Fink's の分類も付与） |
 | シラバス構成ビルダー | Syllabus Structure Builder | 8〜16回の授業計画を一覧で構成 |
-| 評価・ルーブリック生成 | Assessment & Rubric Generator | 評価方法に応じた4段階ルーブリックを自動生成 |
+| 評価・ルーブリック生成 | Assessment & Rubric Generator | 評価方法に応じた3〜5段階（標準4）のルーブリックを自動生成 |
 | 整合性マトリクス | Alignment Matrix | 目標×活動×評価の Constructive Alignment を可視化 |
 | オンデマンド授業設計 | On-demand Class Design | 90分セッションの設計・点検とシラバス文案の生成（日本語のみ） |
 
