@@ -257,16 +257,36 @@ textarea { resize: vertical; min-height: 80px; }
 .matrix-table td { background: var(--surface); }
 .matrix-check { color: var(--accent); font-weight: bold; font-size: 1.1rem; }
 
+/* Objective builder */
+.obj-row { border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+.obj-fields { display: grid; grid-template-columns: auto 2fr 1.5fr auto 1.5fr; gap: 8px 12px; align-items: end; }
+.obj-fields label { font-size: 0.75rem; color: var(--text-muted); margin: 0; }
+.obj-fields .objective-tag { align-self: center; font-weight: 600; padding: 4px 12px; }
+.obj-row textarea { min-height: 44px; margin-top: 8px; }
+.obj-custom { margin-top: 4px; }
+
 /* Syllabus Week Plan */
 .week-row {
   display: grid;
-  grid-template-columns: 60px 1fr 1fr 1fr;
+  grid-template-columns: 60px 1fr 1fr 1fr 1fr;
   gap: 8px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
   align-items: center;
 }
 .week-row:last-child { border-bottom: none; }
+.week-goals { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.week-goals label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.8rem; }
+.week-goals input { width: auto; }
+.goal-coverage { font-size: 0.82rem; margin: 14px 0; }
+.goal-coverage li { list-style: none; padding: 2px 0; }
+@media (max-width: 760px) {
+  .week-row { grid-template-columns: 40px 1fr 1fr 1fr; }
+  .week-row .week-goals { grid-column: 2 / -1; }
+  .obj-fields { grid-template-columns: 1fr; align-items: stretch; }
+  .obj-fields .objective-tag { justify-self: start; }
+  #alignment-matrix-container { overflow-x: auto; }
+}
 .week-num {
   font-weight: 600;
   font-size: 0.85rem;
@@ -444,17 +464,25 @@ input.missing { border-color: var(--warning); background: var(--warning-light); 
     <div class="taxonomy-grid" id="bloom-grid"></div>
 
     <h3 id="lbl-fink" style="margin-top:20px;">Fink's Significant Learning タキソノミー（任意選択）</h3>
-    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;" id="fink-desc">学習の多次元性を取り込む（複数選択可）</p>
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;" id="fink-desc">学習の多次元性を取り込む（複数選択可）。選んだカテゴリが、各目標のFink欄の候補になります</p>
     <div class="fink-grid" id="fink-grid"></div>
 
     <div style="margin-top:16px;">
-      <button class="btn btn-primary" onclick="generateObjectives()" id="btn-generate">目標を生成</button>
       <button class="btn btn-outline" onclick="clearObjectives()" id="btn-clear">クリア</button>
     </div>
   </div>
 
   <div class="card" id="objectives-output-card" style="display:none;">
-    <h2 id="obj-result-title">生成された学習目標</h2>
+    <h2 id="obj-result-title">学習目標の組み立て</h2>
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;" id="obj-result-desc">選んだレベルごとに1行です。動詞を選ぶと目標文に反映されます。目標文は直接書き直せます。</p>
+    <div class="form-group">
+      <label id="lbl-obj-template" for="objective-template">文型</label>
+      <select id="objective-template">
+        <option value="0" data-ja="学生は〜することができる。" data-en="Students will be able to ...">学生は〜することができる。</option>
+        <option value="1" data-ja="（科目名）の修了時に、学生は〜することができる。" data-en="By the end of (subject), students will be able to ...">（科目名）の修了時に、学生は〜することができる。</option>
+        <option value="2" data-ja="学生は〜する能力を身につける。" data-en="Students will develop the ability to ...">学生は〜する能力を身につける。</option>
+      </select>
+    </div>
     <div id="objectives-output"></div>
     <div class="export-bar">
       <button class="btn btn-sm btn-outline" onclick="copyObjectives()" id="btn-copy-obj">コピー</button>
@@ -486,6 +514,7 @@ input.missing { border-color: var(--warning); background: var(--warning-light); 
       </div>
     </div>
     <div id="week-plan-container"></div>
+    <div class="goal-coverage" id="goal-coverage" aria-live="polite"></div>
     <div class="export-bar">
       <button class="btn btn-primary" onclick="exportSyllabus()" id="btn-export-syl">シラバスをエクスポート</button>
     </div>
@@ -532,7 +561,7 @@ input.missing { border-color: var(--warning); background: var(--warning-light); 
       </div>
       <div class="form-group">
         <label id="lbl-rubric-levels" for="rubric-levels">評価の段階数</label>
-        <select id="rubric-levels" onchange="if (document.getElementById('rubric-output').innerHTML) generateRubric()">
+        <select id="rubric-levels">
           <option value="3" data-ja="3段階" data-en="3 levels">3段階</option>
           <option value="4" data-ja="4段階（標準）" data-en="4 levels (default)" selected>4段階（標準）</option>
           <option value="5" data-ja="5段階" data-en="5 levels">5段階</option>
@@ -709,11 +738,11 @@ let selectedFinks = [];
 let generatedObjectives = [];
 let alignmentRows = [];
 let onDemand = null; // on-demand class design, see odDefaults()
-let weekData = []; // [{topic, activity, assess}] indexed by week (0-based)
+let weekData = []; // [{topic, activity, assess, goals: [alignment row id]}] indexed by week (0-based)
 
 // ===== PERSISTENCE (localStorage) =====
 const STORAGE_KEY = 'cahe-syllabus-v1';
-const PERSIST_FIELDS = ['course-subject','course-topic','num-weeks','syl-course-name','assess-objective','assess-method','assess-bloom','rubric-levels'];
+const PERSIST_FIELDS = ['course-subject','course-topic','num-weeks','syl-course-name','assess-objective','assess-method','assess-bloom','rubric-levels','objective-template'];
 let restoring = false;
 
 function captureWeeks() {
@@ -724,7 +753,8 @@ function captureWeeks() {
     weekData[i] = {
       topic: row.querySelector('.week-topic').value,
       activity: row.querySelector('.week-activity').value,
-      assess: row.querySelector('.week-assess').value
+      assess: row.querySelector('.week-assess').value,
+      goals: Array.from(row.querySelectorAll('.week-goals input:checked')).map(el => el.value)
     };
   });
 }
@@ -735,7 +765,7 @@ function saveState() {
   const fields = {};
   PERSIST_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) fields[id] = el.value; });
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang: currentLang, fields, weekData, alignmentRows, onDemand }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ lang: currentLang, fields, weekData, alignmentRows, onDemand, selectedFinks, generatedObjectives }));
   } catch (e) { /* storage unavailable (private mode, iframe restrictions) */ }
 }
 
@@ -749,11 +779,25 @@ function loadState() {
     if (el && v != null) el.value = v;
   });
   if (Array.isArray(data.weekData)) weekData = data.weekData;
-  if (Array.isArray(data.alignmentRows)) alignmentRows = data.alignmentRows;
+  if (Array.isArray(data.alignmentRows)) alignmentRows = data.alignmentRows.map(migrateAlignmentRow);
+  if (Array.isArray(data.selectedFinks)) selectedFinks = data.selectedFinks;
+  if (Array.isArray(data.generatedObjectives)) generatedObjectives = data.generatedObjectives;
+  selectedBlooms = generatedObjectives.map(o => o.bloomId);
   onDemand = odMerge(odDefaults(), data.onDemand);
   if (data.lang === 'en' || data.lang === 'ja') currentLang = data.lang;
   restoring = false;
 }
+
+// Rows saved by earlier versions hold the displayed Bloom/Fink name instead of the id
+function migrateAlignmentRow(row) {
+  const toId = (table, v) => {
+    const hit = [...table.ja, ...table.en].find(x => x.id === v || x.name === v);
+    return hit ? hit.id : '';
+  };
+  return { ...row, id: row.id || newRowId(), bloom: toId(bloomLevels, row.bloom), fink: toId(finkCategories, row.fink) };
+}
+
+const newRowId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 function resetSavedData() {
   if (!confirm(i18n[currentLang].confirmReset)) return;
@@ -772,10 +816,12 @@ const i18n = {
     lblBloom: '改訂版ブルーム・タキソノミー — 認知プロセス次元を選択',
     bloomDesc: '低次から高次の思考スキルへ（複数選択可）',
     lblFink: 'Fink\'s Significant Learning タキソノミー（任意選択）',
-    finkDesc: '学習の多次元性を取り込む（複数選択可）',
-    btnGenerate: '目標を生成',
+    finkDesc: '学習の多次元性を取り込む（複数選択可）。選んだカテゴリが、各目標のFink欄の候補になります',
     btnClear: 'クリア',
-    objResultTitle: '生成された学習目標',
+    objResultTitle: '学習目標の組み立て',
+    objResultDesc: '選んだレベルごとに1行です。動詞を選ぶと目標文に反映されます。目標文は直接書き直せます。',
+    lblTemplate: '文型', objObject: '対象（空欄ならトピック）', objVerb: '動詞', objVerbCustom: '自由入力…', objVerbPh: '例：図解する',
+    objNext: '別の候補', objFink: 'Fink', objText: '目標文', dupObjectives: '同じ学習目標は、すでにマトリクスにあります。',
     btnCopyObj: 'コピー',
     btnAddAlign: '整合性マトリクスに追加',
     sylTitle: 'シラバス構成ビルダー',
@@ -797,16 +843,21 @@ const i18n = {
     thObj: '学習目標', thBloom: 'Bloom', thFink: 'Fink', thActivity: '教授活動', thAssess: '評価方法', thAction: '操作',
     btnExportAlign: 'マトリクスをエクスポート',
     btnCheckAlign: '整合性チェック',
-    weekTopic: 'トピック', weekActivity: '活動', weekAssess: '評価',
+    weekTopic: 'トピック', weekActivity: '活動', weekAssess: '評価', weekGoals: '対応する学習目標',
+    noGoals: '「整合性マトリクス」に学習目標を追加すると、各回との対応をここで選べます。', coverage: '学習目標と授業回の対応',
+    coverageNone: 'どの回にも対応していません', coverageWeeks: w => `第${w.join('・')}回`,
     phSubject: '例：教育心理学',
     phTopic: '例：動機づけ理論',
     phAssessObj: '学習目標を入力',
     phAlignObj: '学習目標を入力',
     phCourseName: 'コース名を入力',
-    lblRubricLevels: '評価の段階数', rubricCriteria: '評価基準',
+    lblRubricLevels: '評価の段階数', rubricCriteria: '評価観点', rubricBloom: n => `目標の達成（${n}）`, rubricFor: '評価対象の学習目標',
     rubricGrades: { 3: ['優（3）','良（2）','可（1）'], 4: ['秀（4）','優（3）','良（2）','可（1）'], 5: ['秀（5）','優（4）','良（3）','可（2）','不可（1）'] },
     copied: 'コピーしました！',
     alignOk: '✓ すべての学習目標に教授活動と評価方法が設定されています。活動と評価の内容が、目標で求める水準に合っているかもご確認ください。',
+    alignHintTitle: '確認をおすすめする組み合わせ',
+    alignHintAssess: n => `「${n}」の目標ですが、評価方法が知識の確認にとどまる可能性があります`,
+    alignHintActivity: n => `「${n}」の目標ですが、教授活動が講義中心です。学生が実際に取り組む活動も検討してください`,
     btnReset: 'リセット',
     glossaryTitle: '用語集',
     phGlossary: '用語を検索',
@@ -823,10 +874,12 @@ const i18n = {
     lblBloom: 'Revised Bloom\'s Taxonomy — Select Cognitive Process Level',
     bloomDesc: 'From lower-order to higher-order thinking skills (multiple selection)',
     lblFink: 'Fink\'s Significant Learning Taxonomy (optional)',
-    finkDesc: 'Incorporate multidimensional aspects of learning (multiple selection)',
-    btnGenerate: 'Generate Objectives',
+    finkDesc: 'Incorporate multidimensional aspects of learning (multiple selection). Your choices become the options in each objective\'s Fink field',
     btnClear: 'Clear',
-    objResultTitle: 'Generated Learning Objectives',
+    objResultTitle: 'Build Learning Objectives',
+    objResultDesc: 'One row per selected level. Choosing a verb updates the sentence, which you can also edit directly.',
+    lblTemplate: 'Sentence Pattern', objObject: 'Object (blank = topic)', objVerb: 'Verb', objVerbCustom: 'Enter your own...', objVerbPh: 'e.g., diagram',
+    objNext: 'Try another', objFink: 'Fink', objText: 'Objective', dupObjectives: 'These objectives are already in the matrix.',
     btnCopyObj: 'Copy',
     btnAddAlign: 'Add to Alignment Matrix',
     sylTitle: 'Syllabus Structure Builder',
@@ -848,16 +901,21 @@ const i18n = {
     thObj: 'Learning Objective', thBloom: 'Bloom', thFink: 'Fink', thActivity: 'Teaching Activity', thAssess: 'Assessment', thAction: 'Action',
     btnExportAlign: 'Export Matrix',
     btnCheckAlign: 'Check Alignment',
-    weekTopic: 'Topic', weekActivity: 'Activity', weekAssess: 'Assessment',
+    weekTopic: 'Topic', weekActivity: 'Activity', weekAssess: 'Assessment', weekGoals: 'Learning Objectives',
+    noGoals: 'Add objectives in the Alignment tab to link them to sessions here.', coverage: 'Objectives covered by session',
+    coverageNone: 'not linked to any session', coverageWeeks: w => `Session ${w.join(', ')}`,
     phSubject: 'e.g., Educational Psychology',
     phTopic: 'e.g., Motivation Theory',
     phAssessObj: 'Enter learning objective',
     phAlignObj: 'Enter learning objective',
     phCourseName: 'Enter course name',
-    lblRubricLevels: 'Number of Levels', rubricCriteria: 'Criteria',
+    lblRubricLevels: 'Number of Levels', rubricCriteria: 'Criteria', rubricBloom: n => `Achievement (${n})`, rubricFor: 'Learning objective',
     rubricGrades: { 3: ['Excellent (3)','Good (2)','Developing (1)'], 4: ['Excellent (4)','Good (3)','Adequate (2)','Developing (1)'], 5: ['Excellent (5)','Good (4)','Satisfactory (3)','Developing (2)','Beginning (1)'] },
     copied: 'Copied!',
     alignOk: '✓ Every objective has a teaching activity and an assessment. Please also confirm that they match the level each objective calls for.',
+    alignHintTitle: 'Combinations worth reviewing',
+    alignHintAssess: n => `the objective is at the "${n}" level, but the assessment may only check knowledge`,
+    alignHintActivity: n => `the objective is at the "${n}" level, but the activity is mainly lecture; consider having students do the task`,
     btnReset: 'Reset',
     glossaryTitle: 'Glossary',
     phGlossary: 'Search terms',
@@ -880,8 +938,8 @@ const bloomLevels = {
     { id: 'remember', name: 'Remember', desc: 'Retrieve relevant knowledge from memory', verbs: ['list','define','state','identify','name','reproduce','recall'] },
     { id: 'understand', name: 'Understand', desc: 'Construct meaning from information', verbs: ['explain','classify','summarize','compare','interpret','paraphrase','exemplify'] },
     { id: 'apply', name: 'Apply', desc: 'Carry out a procedure in a new situation', verbs: ['apply','execute','use','implement','demonstrate','calculate','solve'] },
-    { id: 'analyze', name: 'Analyze', desc: 'Break into parts and determine relationships', verbs: ['analyze','distinguish','organize','relate','compare/contrast','examine','structure'] },
-    { id: 'evaluate', name: 'Evaluate', desc: 'Make judgments based on criteria', verbs: ['evaluate','judge','critique','justify','recommend','prioritize','defend'] },
+    { id: 'analyze', name: 'Analyze', desc: 'Break into parts and determine relationships', verbs: ['analyze','distinguish','organize','relate','compare and contrast','examine','structure'] },
+    { id: 'evaluate', name: 'Evaluate', desc: 'Make judgments based on criteria', verbs: ['evaluate','judge','critique','justify','recommend','prioritize','refute'] },
     { id: 'create', name: 'Create', desc: 'Put elements together to form a new whole', verbs: ['design','construct','develop','devise','compose','plan','propose'] }
   ]
 };
@@ -911,6 +969,7 @@ const rubricScales = { 3: [4, 3, 2], 4: [4, 3, 2, 1], 5: [4, 3, 'mid', 2, 1] };
 const rubricTemplates = {
   ja: {
     report: {
+      depth: 1, // this criterion is replaced by the row for the selected Bloom level
       criteria: ['論理構成','分析の深さ','根拠・引用','文章表現'],
       levels: {
         4: ['論旨が一貫し構成が明確','多角的で深い分析','適切で十分な根拠','学術的で読みやすい'],
@@ -939,10 +998,61 @@ const rubricTemplates = {
         2: ['課題が曖昧','方法に改善必要','品質に課題あり','省察が浅い'],
         1: ['課題が不適切','方法が不適切','未完成','省察がない']
       }
+    },
+    exam: {
+      criteria: ['知識の正確さ','解答の根拠・過程','問いへの対応'],
+      levels: {
+        4: ['正確で漏れがない','根拠と過程が明確で筋道が通る','問いの意図を的確に捉えている'],
+        3: ['概ね正確','根拠と過程が示されている','問いに適切に答えている'],
+        mid: ['基本は正確だが細部に誤り','過程の一部が省かれている','答えているが一部にずれ'],
+        2: ['誤りが目立つ','根拠や過程が不十分','問いの一部にしか答えていない'],
+        1: ['基本的な誤りが多い','根拠や過程がない','問いに答えていない']
+      }
+    },
+    portfolio: {
+      criteria: ['資料の選択・構成','学習過程の可視化','省察・改善'],
+      levels: {
+        4: ['目標に照らして厳選し明確に構成','成長の過程が具体的に分かる','深い省察から次の課題を設定'],
+        3: ['目標に合う資料を整理','学習の過程が分かる','適切な省察と改善点の提示'],
+        mid: ['資料はあるが選択理由が不明確','過程の記録が一部不足','省察はあるが改善策が不明確'],
+        2: ['資料が目標と結びついていない','断片的な記録','感想にとどまる'],
+        1: ['資料が不足','過程が分からない','省察がない']
+      }
+    },
+    discussion: {
+      criteria: ['発言の内容','傾聴・応答','議論への貢献'],
+      levels: {
+        4: ['根拠に基づき論点を深める発言','他者の意見を踏まえて発展させる','論点を整理し議論を前進させる'],
+        3: ['根拠を示した適切な発言','他者の意見に適切に応答','議論に積極的に参加'],
+        mid: ['発言はあるが根拠が一部不足','応答はあるが関連が弱い','促されれば参加'],
+        2: ['根拠のない発言が多い','他者の意見への応答が少ない','参加が限定的'],
+        1: ['発言がない、または論点から外れる','他者の意見に応答しない','議論に参加していない']
+      }
+    },
+    peer: {
+      criteria: ['基準に基づく評価','コメントの具体性','改善への提案'],
+      levels: {
+        4: ['基準に沿い公平で的確に評価','該当箇所を示し具体的に説明','強み・弱みと実行可能な改善策を提示'],
+        3: ['基準に沿って評価','具体的なコメント','強み・弱みと改善点を提示'],
+        mid: ['概ね基準に沿うが一部あいまい','具体例が一部不足','改善点はあるが方法が不明確'],
+        2: ['基準との関連が弱い','抽象的なコメント','感想や賛否にとどまる'],
+        1: ['基準を用いていない','コメントがほとんどない','提案がない']
+      }
+    },
+    reflection: {
+      criteria: ['経験の記述','意味づけ・気づき','今後への展開'],
+      levels: {
+        4: ['重要な場面を具体的に記述','学習内容と結びつけ深く意味づけ','具体的で実行可能な計画'],
+        3: ['経験を適切に記述','学習内容と結びつけて考察','今後の行動を示す'],
+        mid: ['記述はあるが具体性が一部不足','気づきはあるが考察が浅い','方向性はあるが行動が不明確'],
+        2: ['出来事の列挙にとどまる','感想にとどまる','今後の課題が漠然としている'],
+        1: ['記述が不足','気づきが示されていない','今後への言及がない']
+      }
     }
   },
   en: {
     report: {
+      depth: 1,
       criteria: ['Logical Structure','Depth of Analysis','Evidence & Citations','Writing Quality'],
       levels: {
         4: ['Coherent and clearly organized','Multifaceted, deep analysis','Appropriate and sufficient evidence','Academic and readable'],
@@ -971,15 +1081,99 @@ const rubricTemplates = {
         2: ['Vague definition','Methods need improvement','Quality issues','Shallow reflection'],
         1: ['Inappropriate','Inappropriate methods','Incomplete','No reflection']
       }
+    },
+    exam: {
+      criteria: ['Accuracy of Knowledge','Reasoning & Process','Response to the Question'],
+      levels: {
+        4: ['Accurate and complete','Clear, well-reasoned process','Fully grasps the intent of the question'],
+        3: ['Mostly accurate','Reasoning and process shown','Answers the question appropriately'],
+        mid: ['Basics accurate, some errors in detail','Some steps omitted','Answers, but partly off target'],
+        2: ['Noticeable errors','Insufficient reasoning','Answers only part of the question'],
+        1: ['Many basic errors','No reasoning shown','Does not answer the question']
+      }
+    },
+    portfolio: {
+      criteria: ['Selection & Organization','Evidence of Learning Process','Reflection & Improvement'],
+      levels: {
+        4: ['Carefully selected for the goals, clearly organized','Growth shown in concrete detail','Deep reflection leading to new goals'],
+        3: ['Relevant items, organized','Learning process is visible','Sound reflection with improvements'],
+        mid: ['Items present, reasons for selection unclear','Some gaps in the process','Reflects, but improvements are unclear'],
+        2: ['Items not linked to goals','Fragmentary record','Limited to impressions'],
+        1: ['Insufficient items','Process not visible','No reflection']
+      }
+    },
+    discussion: {
+      criteria: ['Quality of Contributions','Listening & Responding','Advancing the Discussion'],
+      levels: {
+        4: ['Evidence-based points that deepen the topic','Builds on the ideas of others','Clarifies issues and moves discussion forward'],
+        3: ['Relevant points with evidence','Responds appropriately to others','Participates actively'],
+        mid: ['Contributes, with some gaps in evidence','Responds, but links are weak','Participates when prompted'],
+        2: ['Mostly unsupported points','Rarely responds to others','Limited participation'],
+        1: ['No contribution, or off topic','Does not respond to others','Does not participate']
+      }
+    },
+    peer: {
+      criteria: ['Use of Criteria','Specificity of Comments','Suggestions for Improvement'],
+      levels: {
+        4: ['Fair and accurate use of the criteria','Specific, pointing to exact passages','Strengths, weaknesses and workable improvements'],
+        3: ['Follows the criteria','Specific comments','Strengths, weaknesses and points to improve'],
+        mid: ['Mostly follows the criteria','Some examples missing','Points to improve, but not how'],
+        2: ['Weak link to the criteria','Vague comments','Limited to likes and dislikes'],
+        1: ['Criteria not used','Almost no comments','No suggestions']
+      }
+    },
+    reflection: {
+      criteria: ['Description of Experience','Insight & Meaning','Next Steps'],
+      levels: {
+        4: ['Key moments described in detail','Deep insight linked to course content','Specific, workable plan'],
+        3: ['Experience described adequately','Insight linked to course content','States future actions'],
+        mid: ['Described, but lacks some detail','Some insight, little analysis','Direction given, actions unclear'],
+        2: ['Only lists events','Limited to impressions','Vague next steps'],
+        1: ['Insufficient description','No insight shown','No next steps']
+      }
     }
   }
 };
 
-// Add generic templates for methods that don't have specific ones
-['exam','portfolio','discussion','peer','reflection'].forEach(method => {
-  rubricTemplates.ja[method] = rubricTemplates.ja.report;
-  rubricTemplates.en[method] = rubricTemplates.en.report;
-});
+// Row for the selected Bloom level, highest first (same order as rubricScales[5])
+const rubricBloom = {
+  ja: {
+    remember: ['重要事項を正確かつ網羅的に示せる','重要事項を概ね正確に示せる','基本事項は示せるが一部に抜け','抜けや誤りが目立つ','重要事項を示せていない'],
+    understand: ['自分の言葉と例で的確に説明','要点を適切に説明','説明できるが一部あいまい','表面的な説明や誤解がある','意味を説明できていない'],
+    apply: ['新しい状況にも的確に適用','典型的な状況で適切に適用','手順は使えるが一部に誤り','適用に支援が必要','適用できていない'],
+    analyze: ['要素間の関係を多角的に解明','要素と関係を適切に整理','要素は挙げたが関係の説明が不足','分解や区別が表面的','分析が見られない'],
+    evaluate: ['明確な基準と根拠で説得的に判断','基準に基づき適切に判断','判断はあるが基準が一部あいまい','根拠の乏しい判断','判断が示されていない'],
+    create: ['独創性と実現性を備えた提案・成果','要素を統合した適切な提案・成果','提案はあるが統合が一部不足','既存の案をなぞるにとどまる','新たな提案・成果がない']
+  },
+  en: {
+    remember: ['Recalls key points accurately and fully','Recalls key points mostly accurately','Recalls basics with some gaps','Noticeable gaps or errors','Cannot recall key points'],
+    understand: ['Explains precisely in own words with examples','Explains the main points well','Explains, but partly unclear','Superficial or mistaken explanation','Cannot explain the meaning'],
+    apply: ['Applies accurately in new situations','Applies well in typical situations','Uses the procedure with some errors','Needs support to apply','Cannot apply'],
+    analyze: ['Reveals relationships from several angles','Organizes elements and relationships well','Lists elements, relationships underexplained','Superficial breakdown','No analysis'],
+    evaluate: ['Persuasive judgment with clear criteria and evidence','Sound judgment based on criteria','Judges, but criteria partly unclear','Judgment with little support','No judgment shown'],
+    create: ['Original and feasible proposal or product','Sound proposal integrating the elements','Proposal made, integration incomplete','Mostly repeats existing ideas','No new proposal or product']
+  }
+};
+
+// Suggestions offered in the alignment matrix for each Bloom level
+const alignSuggestions = {
+  ja: {
+    remember: [['講義','用語カード','クイズ'], ['小テスト','用語テスト']],
+    understand: [['講義と問い掛け','要約・言い換え','ペアでの説明'], ['ミニッツペーパー','記述式小テスト','概念マップ']],
+    apply: [['演習問題','実験・実習','ロールプレイ'], ['実技試験','演習課題','シミュレーション']],
+    analyze: [['事例分析','データの読み取り','比較討論'], ['分析レポート','事例分析課題','記述式試験']],
+    evaluate: [['ディベート','ピアレビュー','文献の批判的検討'], ['論評レポート','ディベート','ピア評価']],
+    create: [['プロジェクト学習','企画・設計ワークショップ','作品制作'], ['プロジェクト','企画提案書','作品・発表']]
+  },
+  en: {
+    remember: [['Lecture','Flashcards','Quiz game'], ['Quiz','Terminology test']],
+    understand: [['Interactive lecture','Summarizing','Explaining in pairs'], ['Minute paper','Short-answer test','Concept map']],
+    apply: [['Practice problems','Lab work','Role play'], ['Practical exam','Problem set','Simulation']],
+    analyze: [['Case analysis','Data interpretation','Comparative discussion'], ['Analytical report','Case study','Essay exam']],
+    evaluate: [['Debate','Peer review','Critical reading'], ['Critique paper','Debate','Peer assessment']],
+    create: [['Project-based learning','Design workshop','Production'], ['Project','Proposal','Product and presentation']]
+  }
+};
 
 // ===== GLOSSARY =====
 const glossary = [
@@ -1060,13 +1254,14 @@ function init() {
   onDemand = odDefaults();
   loadState();
   setupTabs();
+  setupObjectives();
   if (currentLang !== 'ja') setLang(currentLang);
-  else { renderBloomGrid(); renderFinkGrid(); buildWeekPlan(); }
-  renderAlignmentTable();
+  else { renderBloomGrid(); renderFinkGrid(); renderObjectives(); renderAlignmentTable(); }
   renderGlossary();
   setupOnDemand();
   document.addEventListener('input', saveState);
   document.addEventListener('change', saveState);
+  document.getElementById('week-plan-container').addEventListener('change', () => { captureWeeks(); renderGoalCoverage(); });
   document.getElementById('alignment-tbody').addEventListener('change', refreshAlignmentCheck);
 }
 
@@ -1095,7 +1290,10 @@ function setLang(lang) {
   document.getElementById('bloom-desc').textContent = t.bloomDesc;
   document.getElementById('lbl-fink').textContent = t.lblFink;
   document.getElementById('fink-desc').textContent = t.finkDesc;
-  document.getElementById('btn-generate').textContent = t.btnGenerate;
+  [['lbl-subject', 'lblSubject'], ['lbl-topic', 'lblTopic'], ['lbl-weeks', 'lblWeeks'], ['lbl-course-name', 'lblCourseName'],
+   ['lbl-assess-obj', 'lblAssessObj'], ['lbl-assess-method', 'lblAssessMethod'], ['lbl-bloom-level', 'lblBloomLevel'],
+   ['lbl-add-obj', 'lblAddObj'], ['lbl-obj-template', 'lblTemplate'], ['obj-result-desc', 'objResultDesc']
+  ].forEach(([id, key]) => { document.getElementById(id).textContent = t[key]; });
   document.getElementById('btn-clear').textContent = t.btnClear;
   document.getElementById('obj-result-title').textContent = t.objResultTitle;
   document.getElementById('btn-copy-obj').textContent = t.btnCopyObj;
@@ -1141,8 +1339,10 @@ function setLang(lang) {
 
   renderBloomGrid();
   renderFinkGrid();
-  buildWeekPlan();
+  generatedObjectives.forEach(updateObjectiveText);
+  renderObjectives();
   renderAlignmentTable();
+  refreshRubric();
   document.getElementById('od-en-note').style.display = lang === 'en' ? 'block' : 'none';
   saveState();
 }
@@ -1163,7 +1363,12 @@ function renderBloomGrid() {
 function toggleBloom(id) {
   if (selectedBlooms.includes(id)) selectedBlooms = selectedBlooms.filter(x => x !== id);
   else selectedBlooms.push(id);
+  const order = bloomLevels.ja.map(l => l.id);
+  selectedBlooms.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  generatedObjectives = selectedBlooms.map(b => generatedObjectives.find(o => o.bloomId === b) || newObjective(b));
   renderBloomGrid();
+  renderObjectives();
+  saveState();
 }
 
 // ===== FINK'S GRID =====
@@ -1182,81 +1387,135 @@ function renderFinkGrid() {
 function toggleFink(id) {
   if (selectedFinks.includes(id)) selectedFinks = selectedFinks.filter(x => x !== id);
   else selectedFinks.push(id);
+  generatedObjectives.forEach(o => {
+    if (o.finkId && selectedFinks.length && !selectedFinks.includes(o.finkId)) o.finkId = '';
+    if (!o.finkId && selectedFinks.length === 1) o.finkId = selectedFinks[0];
+  });
   renderFinkGrid();
+  renderObjectives();
+  saveState();
 }
 
-// ===== OBJECTIVE GENERATION =====
-function generateObjectives() {
-  const subject = document.getElementById('course-subject').value;
-  const topic = document.getElementById('course-topic').value;
+// ===== OBJECTIVE BUILDER =====
+// Japanese verbs that do not take を
+const verbParticles = { '名前を挙げる': 'の', '優先順位をつける': 'に' };
 
-  if (selectedBlooms.length === 0) {
-    alert(currentLang === 'ja' ? 'ブルーム・タキソノミーのレベルを1つ以上選択してください。' : 'Please select at least one Bloom\'s level.');
-    return;
+// verb is an index into bloomLevels[lang].verbs, or -1 for customVerb
+function newObjective(bloomId) {
+  const o = { bloomId, object: '', verb: 0, customVerb: '', finkId: selectedFinks.length === 1 ? selectedFinks[0] : '', text: '', edited: false };
+  updateObjectiveText(o);
+  return o;
+}
+
+function objectiveVerb(o) {
+  if (o.verb === -1) return o.customVerb.trim() || (currentLang === 'ja' ? '〔動詞〕' : '[verb]');
+  return bloomLevels[currentLang].find(l => l.id === o.bloomId).verbs[o.verb];
+}
+
+function objectiveObject(o) {
+  return o.object.trim() || document.getElementById('course-topic').value.trim()
+    || (currentLang === 'ja' ? '本科目の主要概念' : 'key concepts of this course');
+}
+
+// Hand-edited sentences are left alone
+function updateObjectiveText(o) {
+  if (o.edited) return;
+  const pattern = +document.getElementById('objective-template').value;
+  const subject = document.getElementById('course-subject').value.trim();
+  const verb = objectiveVerb(o), object = objectiveObject(o);
+  if (currentLang === 'ja') {
+    const particle = verbParticles[verb] || (verb.includes('を') ? 'について' : 'を');
+    const phrase = `${object}${particle}${verb}`;
+    o.text = [`学生は${phrase}ことができる。`, `${subject || '本科目'}の修了時に、学生は${phrase}ことができる。`, `学生は${phrase}能力を身につける。`][pattern];
+  } else {
+    const phrase = `${verb} ${object}`;
+    o.text = [`Students will be able to ${phrase}.`, `By the end of ${subject || 'this course'}, students will be able to ${phrase}.`, `Students will develop the ability to ${phrase}.`][pattern];
   }
+}
 
-  const levels = bloomLevels[currentLang];
-  generatedObjectives = [];
-
-  selectedBlooms.forEach(bloomId => {
-    const level = levels.find(l => l.id === bloomId);
-    const verb = level.verbs[Math.floor(Math.random() * level.verbs.length)];
-    const topicStr = topic || (currentLang === 'ja' ? '本科目の主要概念' : 'key concepts of this course');
-
-    let objective;
-    if (currentLang === 'ja') {
-      const templates = [
-        `学生は${topicStr}を${verb}ことができる。`,
-        `本科目の修了時に、学生は${topicStr}に関して${verb}ことができる。`,
-        `学生は${topicStr}について${verb}能力を身につける。`
-      ];
-      objective = templates[Math.floor(Math.random() * templates.length)];
-    } else {
-      const templates = [
-        `Students will be able to ${verb} ${topicStr}.`,
-        `By the end of this course, students will ${verb} ${topicStr}.`,
-        `Students will demonstrate the ability to ${verb} ${topicStr}.`
-      ];
-      objective = templates[Math.floor(Math.random() * templates.length)];
-    }
-
-    let finkLabel = '';
-    if (selectedFinks.length > 0) {
-      const finkCat = finkCategories[currentLang].find(f => f.id === selectedFinks[Math.floor(Math.random() * selectedFinks.length)]);
-      finkLabel = finkCat ? finkCat.name : '';
-    }
-
-    generatedObjectives.push({ text: objective, bloom: level.name, bloomId, fink: finkLabel });
-  });
-
-  renderObjectives();
+// Change a verb or object; in a hand-edited sentence only that word is swapped
+function changeObjective(o, change) {
+  const parts = () => [objectiveVerb(o), objectiveObject(o)];
+  const before = parts();
+  change();
+  const after = parts();
+  if (o.edited) {
+    const n = before[0] !== after[0] ? 0 : 1;
+    if (o.text.includes(before[n])) o.text = o.text.replace(before[n], () => after[n]);
+    else o.edited = false;
+  }
+  updateObjectiveText(o);
 }
 
 function renderObjectives() {
-  const container = document.getElementById('objectives-output');
-  const card = document.getElementById('objectives-output-card');
-  card.style.display = 'block';
+  const t = i18n[currentLang];
+  document.getElementById('objectives-output-card').style.display = generatedObjectives.length ? 'block' : 'none';
+  const finks = finkCategories[currentLang].filter(f => !selectedFinks.length || selectedFinks.includes(f.id));
 
-  container.innerHTML = generatedObjectives.map((obj, i) => `
-    <div class="objective-item">
-      <div class="objective-text">${esc(obj.text)}</div>
-      <div>
-        <span class="objective-tag bloom-${bloomLevels[currentLang].findIndex(l=>l.id===obj.bloomId)+1}" style="padding:3px 8px;border-radius:12px;font-size:0.7rem;">${obj.bloom}</span>
-        ${obj.fink ? `<span class="objective-tag" style="background:var(--secondary-light);color:var(--secondary);padding:3px 8px;border-radius:12px;font-size:0.7rem;margin-left:4px;">${obj.fink}</span>` : ''}
+  document.getElementById('objectives-output').innerHTML = generatedObjectives.map((o, i) => {
+    const n = bloomLevels[currentLang].findIndex(l => l.id === o.bloomId);
+    const level = bloomLevels[currentLang][n];
+    return `<div class="obj-row" data-row="${i}">
+      <div class="obj-fields">
+        <span class="objective-tag bloom-${n + 1}">${level.name}</span>
+        <label>${t.objObject}<input type="text" data-key="object" value="${esc(o.object)}" placeholder="${esc(document.getElementById('course-topic').value)}"></label>
+        <label>${t.objVerb}<select data-key="verb">
+          ${level.verbs.map((v, k) => `<option value="${k}" ${k === o.verb ? 'selected' : ''}>${v}</option>`).join('')}
+          <option value="-1" ${o.verb === -1 ? 'selected' : ''}>${t.objVerbCustom}</option>
+        </select></label>
+        <button class="btn btn-sm btn-outline" onclick="nextVerb(${i})">${t.objNext}</button>
+        <label>${t.objFink}<select data-key="finkId">
+          <option value="">-</option>
+          ${finks.map(f => `<option value="${f.id}" ${f.id === o.finkId ? 'selected' : ''}>${f.name}</option>`).join('')}
+        </select></label>
       </div>
-    </div>
-  `).join('');
+      ${o.verb === -1 ? `<input type="text" class="obj-custom" data-key="customVerb" value="${esc(o.customVerb)}" placeholder="${t.objVerbPh}" aria-label="${t.objVerb}">` : ''}
+      <textarea data-key="text" rows="1" aria-label="${t.objText}">${esc(o.text)}</textarea>
+    </div>`;
+  }).join('');
+}
+
+function setupObjectives() {
+  document.getElementById('objectives-output').addEventListener('input', e => {
+    const el = e.target, rowEl = el.closest('.obj-row'), key = el.dataset.key;
+    if (!key) return;
+    const o = generatedObjectives[+rowEl.dataset.row];
+    if (key === 'text') { o.text = el.value; o.edited = true; return; }
+    if (key === 'finkId') { o.finkId = el.value; return; }
+    changeObjective(o, () => { o[key] = key === 'verb' ? +el.value : el.value; });
+    if (key === 'verb') {
+      renderObjectives();
+      const row = document.querySelectorAll('.obj-row')[generatedObjectives.indexOf(o)];
+      row.querySelector(o.verb === -1 ? '[data-key="customVerb"]' : '[data-key="verb"]').focus();
+    } else rowEl.querySelector('textarea').value = o.text;
+  });
+  ['course-subject', 'course-topic', 'objective-template'].forEach(id =>
+    document.getElementById(id).addEventListener('input', () => {
+      generatedObjectives.forEach(updateObjectiveText);
+      renderObjectives();
+    }));
+  document.getElementById('panel-assessment').addEventListener('input', refreshRubric);
+}
+
+function nextVerb(i) {
+  const o = generatedObjectives[i];
+  const count = bloomLevels[currentLang].find(l => l.id === o.bloomId).verbs.length;
+  changeObjective(o, () => { o.verb = (o.verb + 1) % count; });
+  renderObjectives();
+  document.querySelectorAll('.obj-row')[i].querySelector('button').focus();
+  saveState();
 }
 
 function clearObjectives() {
   selectedBlooms = [];
   selectedFinks = [];
   generatedObjectives = [];
-  document.getElementById('objectives-output-card').style.display = 'none';
   document.getElementById('course-subject').value = '';
   document.getElementById('course-topic').value = '';
   renderBloomGrid();
   renderFinkGrid();
+  renderObjectives();
+  saveState();
 }
 
 function copyObjectives() {
@@ -1267,18 +1526,13 @@ function copyObjectives() {
 }
 
 function addToAlignment() {
-  generatedObjectives.forEach(obj => {
-    alignmentRows.push({
-      objective: obj.text,
-      bloom: obj.bloom,
-      fink: obj.fink,
-      activity: '',
-      assessment: ''
-    });
+  const added = generatedObjectives.filter(o => o.text.trim() && !alignmentRows.some(r => r.objective === o.text));
+  if (!added.length) alert(i18n[currentLang].dupObjectives);
+  added.forEach(o => {
+    alignmentRows.push({ id: newRowId(), objective: o.text, bloom: o.bloomId, fink: o.finkId, activity: '', assessment: '' });
   });
   renderAlignmentTable();
-  // Switch to alignment tab
-  document.querySelectorAll('.tab-btn')[3].click();
+  document.querySelector('.tab-btn[data-tab="alignment"]').click();
 }
 
 // ===== SYLLABUS BUILDER =====
@@ -1293,6 +1547,7 @@ function buildWeekPlan() {
     <div>${t.weekTopic}</div>
     <div>${t.weekActivity}</div>
     <div>${t.weekAssess}</div>
+    <div class="week-goals">${t.weekGoals}</div>
   </div>`;
 
   let rows = '';
@@ -1321,6 +1576,8 @@ function buildWeekPlan() {
         <option value="final">${currentLang==='ja'?'期末試験':'Final Exam'}</option>
         <option value="project">${currentLang==='ja'?'プロジェクト':'Project'}</option>
       </select>
+      <div class="week-goals">${alignmentRows.map((r, k) =>
+        `<label title="${esc(r.objective)}"><input type="checkbox" value="${r.id}" aria-label="${esc(`${i}: ${r.objective}`)}">${k + 1}</label>`).join('')}</div>
     </div>`;
   }
   container.innerHTML = header + rows;
@@ -1331,21 +1588,41 @@ function buildWeekPlan() {
     row.querySelector('.week-topic').value = d.topic || '';
     row.querySelector('.week-activity').value = d.activity || '';
     row.querySelector('.week-assess').value = d.assess || '';
+    row.querySelectorAll('.week-goals input').forEach(el => { el.checked = (d.goals || []).includes(el.value); });
   });
+  renderGoalCoverage();
   saveState();
+}
+
+// Sessions (1-based) linked to an objective
+function goalWeeks(id) {
+  const numWeeks = parseInt(document.getElementById('num-weeks').value);
+  return weekData.slice(0, numWeeks).flatMap((w, i) => w && (w.goals || []).includes(id) ? [i + 1] : []);
+}
+
+function renderGoalCoverage() {
+  const t = i18n[currentLang];
+  document.getElementById('goal-coverage').innerHTML = alignmentRows.length === 0 ? t.noGoals
+    : `<strong>${t.coverage}</strong><ul>${alignmentRows.map((r, i) => {
+      const weeks = goalWeeks(r.id);
+      return `<li>${i + 1}. ${esc(r.objective)} — <span style="color:var(${weeks.length ? '--accent' : '--warning'});">${weeks.length ? t.coverageWeeks(weeks) : '⚠ ' + t.coverageNone}</span></li>`;
+    }).join('')}</ul>`;
 }
 
 function exportSyllabus() {
   const courseName = document.getElementById('syl-course-name').value || (currentLang==='ja'?'コース名未設定':'Untitled Course');
   const weeks = document.querySelectorAll('.week-row:not(:first-child)');
   let text = `${courseName}\n${'='.repeat(40)}\n\n`;
+  if (alignmentRows.length) text += `${i18n[currentLang].thObj}\n${alignmentRows.map((r, i) => `${i + 1}. ${r.objective}`).join('\n')}\n\n`;
 
   weeks.forEach((row, i) => {
     const topic = row.querySelector('.week-topic')?.value || '-';
     const activity = row.querySelector('.week-activity')?.selectedOptions[0]?.text || '-';
     const assess = row.querySelector('.week-assess')?.selectedOptions[0]?.text || '-';
     text += `${currentLang==='ja'?'第':'Week '}${i+1}${currentLang==='ja'?'回':''}: ${topic}\n`;
-    text += `  ${currentLang==='ja'?'活動':'Activity'}: ${activity} | ${currentLang==='ja'?'評価':'Assessment'}: ${assess}\n\n`;
+    text += `  ${currentLang==='ja'?'活動':'Activity'}: ${activity} | ${currentLang==='ja'?'評価':'Assessment'}: ${assess}`;
+    const goals = alignmentRows.flatMap((r, k) => goalWeeks(r.id).includes(i + 1) ? [k + 1] : []);
+    text += goals.length ? ` | ${i18n[currentLang].weekGoals}: ${goals.join(', ')}\n\n` : '\n\n';
   });
 
   navigator.clipboard.writeText(text).then(() => alert(i18n[currentLang].copied));
@@ -1355,22 +1632,31 @@ function exportSyllabus() {
 function generateRubric() {
   const method = document.getElementById('assess-method').value;
   const bloomLevel = document.getElementById('assess-bloom').value;
-  const template = rubricTemplates[currentLang][method] || rubricTemplates[currentLang].report;
+  const template = rubricTemplates[currentLang][method];
   const t = i18n[currentLang];
 
   const count = document.getElementById('rubric-levels').value;
   const scale = rubricScales[count];
 
-  let html = `<table class="rubric-table">
+  const objective = document.getElementById('assess-objective').value.trim();
+  const bloomName = bloomLevels[currentLang].find(l => l.id === bloomLevel).name;
+
+  // First row follows the Bloom level, the rest follow the assessment method
+  const rows = [[t.rubricBloom(bloomName), l => rubricBloom[currentLang][bloomLevel][rubricScales[5].indexOf(l)]]];
+  template.criteria.forEach((criterion, i) => {
+    if (i !== template.depth) rows.push([criterion, l => template.levels[l][i]]);
+  });
+
+  let html = `${objective ? `<p id="rubric-objective" style="font-size:0.85rem;margin-bottom:8px;"><strong>${t.rubricFor}:</strong> ${esc(objective)}</p>` : ''}<table class="rubric-table">
     <thead><tr>
       <th>${t.rubricCriteria}</th>
       ${t.rubricGrades[count].map(g => `<th>${g}</th>`).join('')}
     </tr></thead><tbody>`;
 
-  template.criteria.forEach((criterion, i) => {
+  rows.forEach(([criterion, describe]) => {
     html += `<tr>
       <td><strong>${criterion}</strong></td>
-      ${scale.map(l => `<td class="rubric-level-${l}">${template.levels[l][i]}</td>`).join('')}
+      ${scale.map(l => `<td class="rubric-level-${l}">${describe(l)}</td>`).join('')}
     </tr>`;
   });
 
@@ -1380,9 +1666,15 @@ function generateRubric() {
   document.getElementById('rubric-output-card').style.display = 'block';
 }
 
+// Once shown, the rubric follows changes to its settings
+function refreshRubric() {
+  if (document.getElementById('rubric-output').innerHTML) generateRubric();
+}
+
 function copyRubric() {
   const table = document.getElementById('rubric-output').querySelector('table');
-  let text = '';
+  const objective = document.getElementById('rubric-objective');
+  let text = objective ? objective.textContent + '\n' : '';
   table.querySelectorAll('tr').forEach(row => {
     const cells = Array.from(row.querySelectorAll('th, td')).map(c => c.textContent.trim());
     text += cells.join('\t') + '\n';
@@ -1394,42 +1686,51 @@ function copyRubric() {
 function addAlignmentRow() {
   const obj = document.getElementById('align-new-obj').value.trim();
   if (!obj) return;
-  alignmentRows.push({ objective: obj, bloom: '', fink: '', activity: '', assessment: '' });
+  alignmentRows.push({ id: newRowId(), objective: obj, bloom: '', fink: '', activity: '', assessment: '' });
   document.getElementById('align-new-obj').value = '';
   renderAlignmentTable();
 }
 
 function renderAlignmentTable() {
   const tbody = document.getElementById('alignment-tbody');
-  const bloomOpts = bloomLevels[currentLang].map(l => `<option value="${l.name}">${l.name}</option>`).join('');
-  const finkOpts = finkCategories[currentLang].map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+  const ja = currentLang === 'ja';
+  const options = (table, id) => '<option value="">-</option>' + table[currentLang].map(x => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${x.name}</option>`).join('');
 
   tbody.innerHTML = alignmentRows.map((row, i) => `
     <tr>
-      <td style="text-align:left;font-size:0.8rem;max-width:200px;">${esc(row.objective)}</td>
-      <td><select onchange="alignmentRows[${i}].bloom=this.value" style="font-size:0.75rem;padding:4px;">
-        <option value="">-</option>${bloomOpts}
-      </select></td>
-      <td><select onchange="alignmentRows[${i}].fink=this.value" style="font-size:0.75rem;padding:4px;">
-        <option value="">-</option>${finkOpts}
-      </select></td>
-      <td><input type="text" value="${esc(row.activity)}" onchange="alignmentRows[${i}].activity=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'活動':'Activity'}"></td>
-      <td><input type="text" value="${esc(row.assessment)}" onchange="alignmentRows[${i}].assessment=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${currentLang==='ja'?'評価':'Assessment'}"></td>
+      <td style="text-align:left;font-size:0.8rem;max-width:200px;">${i + 1}. ${esc(row.objective)}</td>
+      <td><select onchange="alignmentRows[${i}].bloom=this.value;setAlignSuggestions()" style="font-size:0.75rem;padding:4px;">${options(bloomLevels, row.bloom)}</select></td>
+      <td><select onchange="alignmentRows[${i}].fink=this.value" style="font-size:0.75rem;padding:4px;">${options(finkCategories, row.fink)}</select></td>
+      <td><input type="text" list="align-activity-${i}" value="${esc(row.activity)}" onchange="alignmentRows[${i}].activity=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${ja ? '活動' : 'Activity'}"><datalist id="align-activity-${i}"></datalist></td>
+      <td><input type="text" list="align-assessment-${i}" value="${esc(row.assessment)}" onchange="alignmentRows[${i}].assessment=this.value" style="font-size:0.75rem;padding:4px;" placeholder="${ja ? '評価' : 'Assessment'}"><datalist id="align-assessment-${i}"></datalist></td>
       <td><button class="btn btn-sm btn-outline" onclick="removeAlignRow(${i})">✕</button></td>
     </tr>
   `).join('');
-
-  // Set saved values
-  setTimeout(() => {
-    const rows = tbody.querySelectorAll('tr');
-    rows.forEach((tr, i) => {
-      const selects = tr.querySelectorAll('select');
-      if (alignmentRows[i].bloom) selects[0].value = alignmentRows[i].bloom;
-      if (alignmentRows[i].fink) selects[1].value = alignmentRows[i].fink;
-    });
-  }, 0);
+  setAlignSuggestions();
   refreshAlignmentCheck();
-  saveState();
+  buildWeekPlan(); // objectives are listed in the week plan
+}
+
+// Suggestions follow the row's Bloom level; without a level, all are offered
+function setAlignSuggestions() {
+  const all = alignSuggestions[currentLang];
+  alignmentRows.forEach((row, i) => ['activity', 'assessment'].forEach((key, n) => {
+    const list = row.bloom ? all[row.bloom][n] : [...new Set(Object.values(all).flatMap(x => x[n]))];
+    document.getElementById(`align-${key}-${i}`).innerHTML = list.map(v => `<option value="${esc(v)}">`).join('');
+  }));
+}
+
+// Keyword-based hints for activities/assessments that look too light for the level
+function alignmentHints(row) {
+  const t = i18n[currentLang], hints = [];
+  const level = bloomLevels[currentLang].find(l => l.id === row.bloom);
+  if (!level) return hints;
+  const recall = /小テスト|クイズ|選択式|択一|用語テスト|穴埋め|quiz|multiple.choice|terminology/i;
+  const deeper = /記述|論述|レポート|論文|論評|分析|事例|実技|実習|演習|発表|プレゼン|プロジェクト|作品|制作|企画|提案|設計|ポートフォリオ|討論|ディスカッション|ディベート|ピア|essay|report|paper|case|practical|presentation|project|product|proposal|design|portfolio|discussion|debate|peer/i;
+  const active = /討論|ディスカッション|ディベート|グループ|ペア|演習|実習|実験|ワーク|プロジェクト|制作|企画|設計|レビュー|検討|発表|事例|問い掛け|discussion|debate|group|pair|practice|lab|work|project|design|review|critical|presentation|case|interactive/i;
+  if (['analyze', 'evaluate', 'create'].includes(row.bloom) && recall.test(row.assessment) && !deeper.test(row.assessment)) hints.push(t.alignHintAssess(level.name));
+  if (['evaluate', 'create'].includes(row.bloom) && /講義|視聴|lecture/i.test(row.activity) && !active.test(row.activity)) hints.push(t.alignHintActivity(level.name));
+  return hints;
 }
 
 function removeAlignRow(i) {
@@ -1465,6 +1766,9 @@ function checkAlignment() {
       ${incomplete.map(r => `<li>${r.no}. ${esc(r.objective.length > 40 ? r.objective.substring(0,40) + '…' : r.objective)} — <strong>${t.alignMissing(r.missing)}</strong></li>`).join('')}
     </ul>`;
   }
+
+  const hints = alignmentRows.flatMap((r, i) => alignmentHints(r).map(h => `<li>${i + 1}. ${h}</li>`));
+  if (hints.length) feedback.innerHTML += `<div style="margin-top:10px;font-size:0.8rem;"><strong>${t.alignHintTitle}</strong><ul style="padding-left:20px;">${hints.join('')}</ul></div>`;
 }
 
 // Keep the result in step with the table once the check has been run
@@ -1479,8 +1783,9 @@ function exportAlignment() {
     ? ['学習目標','Bloom','Fink','教授活動','評価方法']
     : ['Objective','Bloom','Fink','Activity','Assessment'];
   text += headers.join('\t') + '\n';
+  const name = (table, id) => (table[currentLang].find(x => x.id === id) || { name: '' }).name;
   alignmentRows.forEach(r => {
-    text += [r.objective, r.bloom, r.fink, r.activity, r.assessment].join('\t') + '\n';
+    text += [r.objective, name(bloomLevels, r.bloom), name(finkCategories, r.fink), r.activity, r.assessment].join('\t') + '\n';
   });
   navigator.clipboard.writeText(text).then(() => alert(i18n[currentLang].copied));
 }
