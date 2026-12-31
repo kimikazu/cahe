@@ -676,7 +676,7 @@ input.missing { border-color: var(--warning); background: var(--warning-light); 
   <div class="card" data-od-show="single split">
     <h2>Work 3　出席確認・フィードバックと双方向性</h2>
     <p class="od-hint">学習改善に役立つフィードバックは「強み ＋ 弱み ＋ 改善方略（次に何をすればよいか）」を伝えます。正誤や点数だけでは、どう直せばよいかが伝わりません。</p>
-    <div class="form-group"><label for="od-feedback">① 出席確認・学修状況確認と迅速なフィードバック</label><textarea id="od-feedback" data-od="feedback" placeholder="例：確認小テストの提出で出席を確認し、次回の対面授業の冒頭で総評と解説を行う" ></textarea></div>
+    <div class="form-group"><label for="od-feedback">① 出席確認・学修状況確認と迅速なフィードバック</label><textarea id="od-feedback" data-od="feedback" placeholder="例：確認小テストは、次回の対面授業の冒頭で総評と解説を行う" ></textarea></div>
     <div class="form-group"><label for="od-interaction">② 双方向性（質疑応答・意見交換）の確保</label><textarea id="od-interaction" data-od="interaction" placeholder="例：質問はmanaba掲示板で受け付け、学生同士もコメントし合う" ></textarea></div>
   </div>
 
@@ -963,8 +963,9 @@ const finkCategories = {
   ]
 };
 
-// Template levels used for each number of levels, highest first ('mid' sits between 3 and 2)
-const rubricScales = { 3: [4, 3, 2], 4: [4, 3, 2, 1], 5: [4, 3, 'mid', 2, 1] };
+// Template levels used for each number of levels, highest first ('mid' sits between 3 and 2).
+// Level 1 describes failing work, so it appears only under 不可 in the 5-level scale
+const rubricScales = { 3: [4, 3, 2], 4: [4, 3, 'mid', 2], 5: [4, 3, 'mid', 2, 1] };
 
 const rubricTemplates = {
   ja: {
